@@ -3704,3 +3704,8 @@ body.kt-tel-on .toast{bottom:calc(var(--nav,64px) + 20px)}
 .kt-segc button.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .kt-cfac{display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;padding:8px 10px;border:none;border-radius:10px;background:#f7f6f2;font:inherit;font-size:14.5px;color:var(--ink2);text-align:left;cursor:pointer}
 .kt-cfac span{flex:1;min-width:0}.kt-cfac .ic{color:var(--navy)}
+/* Réception : bouton « Tout reçu » */
+.rx-hd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.rx-hd .fx-h{margin:0}
+.btn.rx-tout{background:var(--gold);color:var(--navy);display:inline-flex;align-items:center;gap:8px}
+.btn.rx-tout:hover{background:var(--gold2)}
