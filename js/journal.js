@@ -1,7 +1,9 @@
 // Journal des versions (affiché dans Plus, pour la référente et la responsable).
 // Types : Majeure (changement profond), Mineure (nouvelle fonction), Correctif (réparation).
 // c = changements visibles ; x = opérations sur les données (pour la responsable).
-window.JOURNAL = [{v:"2.4.15",t:"Amélioration",n:"Commandes : rouvrir une ligne, changer quantité ou prix (article offert)",d:"3 décembre 2026",
+window.JOURNAL = [{v:"2.4.16",t:"Amélioration",n:"Commandes : retirer une ligne",d:"3 décembre 2026",
+c:["Commande en cours (manuelle ou importée) : une ligne pas encore reçue a une petite poubelle au bout de sa ligne pour la retirer de la commande, avec confirmation. Rien ne change dans le stock. Une ligne déjà en partie reçue ne se retire pas : on corrige d’abord sa réception à 0 avec « Corriger »."]},
+{v:"2.4.15",t:"Amélioration",n:"Commandes : rouvrir une ligne, changer quantité ou prix (article offert)",d:"3 décembre 2026",
 c:["Commande en cours : chaque ligne à recevoir a un bouton « Prix / qté » pour changer la quantité commandée ou le prix unitaire TTC. La case « Article offert (0 €) » met le prix à 0 : l’article entre en stock sans valeur. Sur une ligne déjà en partie reçue, la quantité ne peut pas descendre sous ce qui est reçu, et le nouveau prix vaut pour le reste.",
 "Une ligne dont le reste a été abandonné a un bouton « Rouvrir » : le reste est de nouveau attendu (reliquat) et la commande se remet en cours.",
 "Prix à 0 € affiché « offert » dans les lignes de commande."]},

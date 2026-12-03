@@ -7577,7 +7577,7 @@
         : l.reliquat_abandonne && c.statut !== 'close' && a.id ? '<div class="row" style="gap:6px"><button class="btn l sm" title="Attendre à nouveau le reste de cette ligne" data-rxrouv="' + l.id + '">Rouvrir</button>' + (+l.recu > 0 ? btnCorr : '') + '</div>'
         : ouverte && !l.reliquat_abandonne && a.id && +l.quantite > 0 && +l.recu >= +l.quantite ? '<div class="row" style="gap:6px"><span class="pill ok">✔ Tout est reçu</span>' + btnCorr + '</div>'
         : !ouverte && c.statut !== 'close' && a.id && (+l.recu > 0) ? '<div class="row" style="gap:6px">' + btnCorr + '</div>'
-        : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row wrap rx-l" style="gap:6px">' + rxBouton(l, r, F.busy) + '<label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : rxDefaut(l)) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + '<button class="btn l sm" title="Changer la quantité commandée ou le prix (0 € = offert)" data-rxmod="' + l.id + '">Prix / qté</button>' + (+l.recu > 0 ? btnCorr : '') + '</div>' : '') + '</div>';
+        : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row wrap rx-l" style="gap:6px">' + rxBouton(l, r, F.busy) + '<label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : rxDefaut(l)) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + '<button class="btn l sm" title="Changer la quantité commandée ou le prix (0 € = offert)" data-rxmod="' + l.id + '">Prix / qté</button>' + (+l.recu > 0 ? btnCorr : !(+l.gratuit > 0) ? '<button class="btn l sm rx-sup" title="Retirer cet article de la commande" data-rxsup="' + l.id + '" aria-label="Retirer la ligne">' + ico('poubelle', 17, 2.2) + '</button>' : '') + '</div>' : '') + '</div>';
     }) + (ouverte ? '<div class="row wrap" style="margin-top:12px;gap:8px"><span class="grow mu">Chaque ligne s’enregistre dès qu’on touche son bouton ; ce qui manque reste attendu (reliquat). Les quantités offertes entrent en stock sans valeur.</span>' + btnTout + '</div>' : '') + '</div>';
     var lots = {}; F.recs.forEach(function (m) { if (m.type === 'reception') (lots[m.lot] = lots[m.lot] || []).push(m); });
     var ks = Object.keys(lots);
@@ -7688,6 +7688,17 @@
     sb.from('commande_lignes').update({ reliquat_abandonne: true }).eq('id', lid).then(function (r) {
       if (r.error) { toast(msgErr(r.error)); return; }
       sb.rpc('statut_commande', { p_commande: S.fiche.id }).then(function () { var id = S.fiche.id; chargerCommandes().then(function () { ouvrirCommande(id); }); });
+    });
+  }
+  async function retirerLigne(lid) {
+    var F = S.fiche, c = S.commandes.filter(function (x) { return x.id === F.id; })[0], l = (S.lignes[c.id] || []).filter(function (y) { return String(y.id) === String(lid); })[0];
+    if (!l) return; var a = S.byId[l.article_id] || { nom: l.article_nom || 'cet article' };
+    if (+l.recu > 0 || +l.gratuit > 0) { toast('Déjà en partie reçue : corrigez d’abord la réception à 0'); return; }
+    if (!(await demander('Retirer « ' + a.nom + ' » de la commande ?', 'La ligne disparaît de la commande. Rien ne change dans le stock.', 'Retirer', true))) return;
+    sb.from('commande_lignes').delete().eq('id', lid).then(function (r) {
+      if (r.error) { toast(msgErr(r.error)); return; }
+      toast('✔ Ligne retirée');
+      sb.rpc('statut_commande', { p_commande: c.id }).then(function () { chargerCommandes().then(function () { ouvrirCommande(c.id); }); });
     });
   }
   function rouvrirLigne(lid) {
@@ -9297,6 +9308,7 @@
     if (d.rxab) return abandonnerReste(+d.rxab);
     if (d.rxrouv) return rouvrirLigne(+d.rxrouv);
     if (d.rxmod) return modifierLigne(+d.rxmod);
+    if (d.rxsup) return retirerLigne(+d.rxsup);
     if (d.rxcor && S.fiche) { (S.fiche.cor = S.fiche.cor || {})[d.rxcor] = { v: null }; render(); var ic = document.querySelector('[data-rxcv="' + d.rxcor + '"]'); if (ic) { ic.focus(); ic.select(); } return; }
     if (d.rxcx && S.fiche && S.fiche.cor) { delete S.fiche.cor[d.rxcx]; render(); return; }
     if (d.rxcok) return rxCorriger(d.rxcok);
