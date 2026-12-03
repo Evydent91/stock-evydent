@@ -3728,3 +3728,4 @@ body.kt-tel-on .toast{bottom:calc(var(--nav,64px) + 20px)}
 .rx-ci{font-size:13.5px;flex:1 1 180px;text-align:right}
 .it.rx-corr-it{background:#f3f6f8;border-radius:12px;padding-left:10px;padding-right:10px}
 @media (max-width:600px){.rx-ci{text-align:left;flex-basis:100%}}
+.ml-g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
