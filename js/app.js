@@ -7567,16 +7567,16 @@
       if (F.imp) h += vImport(c);
       h += vAjoutLigne(c);
     }
-    var aRecevoir = li.filter(function (l) { return !l.reliquat_abandonne && l.article_id && +l.quantite > +l.recu; });
+    var aRecevoir = li.filter(function (l) { return !l.reliquat_abandonne && l.article_id && rxLivrable(l) > 0; });
     var btnTout = ouverte && aRecevoir.length ? '<button class="btn rx-tout" data-act="rxtout"' + (F.busy ? ' disabled' : '') + '>' + ico('ok', 18, 2.6) + 'Tout reçu</button>' : '';
     h += '<div class="card fx-c fx-lignes"><div class="rx-hd"><h3 class="fx-h">Lignes' + (ouverte ? ' <span class="mu">· ' + (aRecevoir.length ? 'tout est arrivé : « Tout reçu » ; une partie seulement : tapez la quantité arrivée, le bouton de la ligne l’enregistre' : 'tout est reçu') + '</span>' : '') + '</h3>' + btnTout + '</div>' + rxSections(li, ouverte, function (l) {
       var a = S.byId[l.article_id] || { nom: (l.article_nom || 'article') + ' (supprimé)' }, reste = Math.max(0, l.quantite - l.recu), r = F.rx[l.id] || {}, rf = a.id ? refChez(a, c.fournisseur_id) : '';
       var corr = (F.cor || {})[l.id], btnCorr = '<button class="btn l sm" title="Une erreur de saisie ? Indiquer le total vraiment reçu" data-rxcor="' + l.id + '">Corriger</button>';
-      return '<div class="it' + (corr ? ' rx-corr-it' : '') + '" style="flex-wrap:wrap"><div class="it-n"><b>' + (a.id ? lA(a.id, a.nom) : esc(a.nom)) + '</b><span style="display:block;font-weight:700;color:var(--ink2)">Réf. ' + (rf ? esc(rf) : '<span class="pill warn">SR</span>') + '</span><span>Commandé ' + fr(l.quantite) + ' · reçu ' + fr(l.recu) + (l.gratuit ? ' + ' + fr(l.gratuit) + ' offert(s)' : '') + ' · ' + eur(l.prix) + (l.reliquat_abandonne ? ' · <span class="pill">reliquat abandonné</span>' : reste && c.statut !== 'attente' ? ' · <span class="pill warn">reste ' + fr(reste) + '</span>' : '') + '</span></div>'
+      return '<div class="it' + (corr ? ' rx-corr-it' : '') + '" style="flex-wrap:wrap"><div class="it-n"><b>' + (a.id ? lA(a.id, a.nom) : esc(a.nom)) + '</b><span style="display:block;font-weight:700;color:var(--ink2)">Réf. ' + (rf ? esc(rf) : '<span class="pill warn">SR</span>') + '</span><span>Commandé ' + fr(l.quantite) + ' · reçu ' + fr(l.recu) + (l.gratuit ? ' + ' + fr(l.gratuit) + ' offert(s)' : '') + ' · ' + eur(l.prix) + (l.reliquat_abandonne ? ' · <span class="pill">reliquat abandonné</span>' : reste && (c.statut !== 'attente' || +l.rupture > 0) ? ' · <span class="pill warn">reste ' + fr(reste) + '</span>' : '') + (!l.reliquat_abandonne && +l.rupture > 0 ? ' · <span class="pill warn">' + fr(l.rupture) + ' en rupture chez le fournisseur</span>' : '') + '</span></div>'
         + (corr ? rxCorrH(l, corr, F.busy)
         : ouverte && !l.reliquat_abandonne && a.id && +l.quantite > 0 && +l.recu >= +l.quantite ? '<div class="row" style="gap:6px"><span class="pill ok">✔ Tout est reçu</span>' + btnCorr + '</div>'
         : !ouverte && c.statut !== 'close' && a.id && (+l.recu > 0) ? '<div class="row" style="gap:6px">' + btnCorr + '</div>'
-        : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row wrap rx-l" style="gap:6px">' + rxBouton(l, r, F.busy) + '<label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : reste) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + (+l.recu > 0 ? btnCorr : '') + '</div>' : '') + '</div>';
+        : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row wrap rx-l" style="gap:6px">' + rxBouton(l, r, F.busy) + '<label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : rxDefaut(l)) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + (+l.recu > 0 ? btnCorr : '') + '</div>' : '') + '</div>';
     }) + (ouverte ? '<div class="row wrap" style="margin-top:12px;gap:8px"><span class="grow mu">Chaque ligne s’enregistre dès qu’on touche son bouton ; ce qui manque reste attendu (reliquat). Les quantités offertes entrent en stock sans valeur.</span>' + btnTout + '</div>' : '') + '</div>';
     var lots = {}; F.recs.forEach(function (m) { if (m.type === 'reception') (lots[m.lot] = lots[m.lot] || []).push(m); });
     var ks = Object.keys(lots);
@@ -7592,12 +7592,12 @@
     var att = [], rel = [], ok = [];
     li.forEach(function (l) {
       var reste = !l.reliquat_abandonne && l.article_id ? Math.max(0, l.quantite - l.recu) : 0;
-      if (!reste) ok.push(l); else if (+l.recu > 0 || +l.gratuit > 0) rel.push(l); else att.push(l);
+      if (!reste) ok.push(l); else if (+l.recu > 0 || +l.gratuit > 0 || +l.rupture > 0) rel.push(l); else att.push(l);
     });
     var t = function (cls, titre, n, sous) { return '<h4 class="rx-sec ' + cls + '">' + titre + ' · ' + n + (sous ? '<span>' + sous + '</span>' : '') + '</h4>'; };
     var h = '';
     if (att.length) h += (rel.length || ok.length ? t('', 'À recevoir', att.length, '') : '') + att.map(fn).join('');
-    if (rel.length) h += '<div class="rx-rel">' + t('warn', 'Reliquats', rel.length, 'une partie est déjà arrivée, le reste est attendu') + rel.map(fn).join('') + '</div>';
+    if (rel.length) h += '<div class="rx-rel">' + t('warn', 'Reliquats', rel.length, 'une partie est arrivée ou en rupture chez le fournisseur, le reste est attendu') + rel.map(fn).join('') + '</div>';
     if (ok.length) h += t('ok', 'Terminé', ok.length, 'tout reçu, ou reste abandonné') + ok.map(fn).join('');
     return h;
   }
@@ -7630,12 +7630,16 @@
   }
   // Bouton d'une ligne : « Tout reçu » si la quantité tapée = ce qui reste, sinon « Recevoir N » (reliquat enregistré tout de suite)
   function rxEtat(l, r) {
-    var reste = Math.max(0, l.quantite - l.recu), q = r.q != null ? (String(r.q).trim() === '' ? 0 : nb(String(r.q).replace(',', '.'))) : reste, g = nb(String(r.g || 0).replace(',', '.'));
+    var reste = Math.max(0, l.quantite - l.recu), q = r.q != null ? (String(r.q).trim() === '' ? 0 : nb(String(r.q).replace(',', '.'))) : rxDefaut(l), g = nb(String(r.g || 0).replace(',', '.'));
     if (!(q > 0) && !(g > 0)) return { t: reste ? 'Saisir la quantité' : 'Rien à recevoir', off: true };
     if (reste > 0 && q === reste) return { t: 'Tout reçu' + (g > 0 ? ' + ' + fr(g) + ' offert' : ''), tout: true };
     if (q > 0) return { t: 'Recevoir ' + fr(q) + (g > 0 ? ' + ' + fr(g) + ' offert' : '') + (reste && q < reste ? ' sur ' + fr(reste) : '') };
     return { t: 'Recevoir ' + fr(g) + ' offert' };
   }
+  // Rupture chez le fournisseur (lue sur la facture) : attendue plus tard, « Tout reçu » ne la prend pas
+  function rxLivrable(l) { return Math.max(0, l.quantite - l.recu - (+l.rupture || 0)); }
+  function rxDefaut(l) { var r = Math.max(0, l.quantite - l.recu); return rxLivrable(l) > 0 ? rxLivrable(l) : r; }
+  function rxRuptTxt(n) { return n > 0 ? ' · <span class="pill warn">dont ' + fr(n) + ' en rupture chez le fournisseur : restera attendu</span>' : ''; }
   function rxBouton(l, r, busy) {
     var e = rxEtat(l, r || {});
     return '<button class="btn sm rx-tout' + (e.tout ? '' : ' rx-part') + '" data-rxl="' + l.id + '"' + (busy || e.off ? ' disabled' : '') + '>' + ico('ok', 16, 2.6) + '<span>' + e.t + '</span></button>';
@@ -7650,13 +7654,13 @@
     if (F.busy) return;
     if (seule) li = li.filter(function (l) { return String(l.id) === String(seule); });
     if (tout) {
-      var reste = li.filter(function (l) { return !l.reliquat_abandonne && l.article_id && +l.quantite > +l.recu; });
-      var val = reste.reduce(function (t, l) { return t + (l.quantite - l.recu) * (+l.prix || 0); }, 0);
+      var reste = li.filter(function (l) { return !l.reliquat_abandonne && l.article_id && rxLivrable(l) > 0; });
+      var val = reste.reduce(function (t, l) { return t + rxLivrable(l) * (+l.prix || 0); }, 0), nRupt = li.filter(function (l) { return !l.reliquat_abandonne && +l.rupture > 0; }).length;
       if (!reste.length) { toast('Tout est déjà reçu'); return; }
-      if (!seule && !(await demander('Tout est arrivé ?', reste.length + ' ' + pl(reste.length, 'ligne') + ' : toutes les quantités commandées qui restaient entrent en réserve (' + eur(val) + ' TTC). Les quantités offertes saisies sont gardées.', 'Tout reçu'))) return;
+      if (!seule && !(await demander('Tout est arrivé ?', reste.length + ' ' + pl(reste.length, 'ligne') + ' : toutes les quantités commandées qui restaient entrent en réserve (' + eur(val) + ' TTC). Les quantités offertes saisies sont gardées.' + (nRupt ? '\n\n' + nRupt + ' ' + pl(nRupt, 'article') + ' en rupture chez le fournisseur ' + (nRupt > 1 ? 'restent attendus' : 'reste attendu') + ' (reliquat).' : ''), 'Tout reçu'))) return;
     }
     var lignes = li.filter(function (l) { return !l.reliquat_abandonne && l.article_id; }).map(function (l) {
-      var r = F.rx[l.id] || {}, q = !tout && r.q != null ? nb(String(r.q).replace(',', '.')) : Math.max(0, l.quantite - l.recu);
+      var r = F.rx[l.id] || {}, q = !tout && r.q != null ? nb(String(r.q).replace(',', '.')) : tout ? rxLivrable(l) : rxDefaut(l);
       return { ligne_id: l.id, quantite: Math.max(0, q), gratuit: Math.max(0, nb(String(r.g || 0).replace(',', '.'))) };
     }).filter(function (l) { return l.quantite > 0 || l.gratuit > 0; });
     if (!lignes.length) { toast('Aucune quantité à réceptionner'); return; }
@@ -8531,10 +8535,10 @@
       var parA = {}, items = [];
       lignesF.forEach(function (x) {
         var a = trouverArticle(x.ref, c.fournisseur_id);
-        if (!a) { items.push({ type: 'inconnu', ref: x.ref, nom: x.nom, qte: x.qte, prix: x.prix, total: x.total, choix: '' }); return; }
+        if (!a) { items.push({ type: 'inconnu', ref: x.ref, nom: x.nom, qte: x.qte, prix: x.prix, total: x.total, rupt: x.rupture || 0, choix: '' }); return; }
         var it = parA[a.id];
-        if (!it) { it = parA[a.id] = { type: 'connu', article_id: a.id, refs: [], qte: 0, total: 0 }; items.push(it); }
-        it.refs.push(x.ref); it.qte += x.qte; it.total += x.total != null ? x.total : x.qte * x.prix;
+        if (!it) { it = parA[a.id] = { type: 'connu', article_id: a.id, refs: [], qte: 0, total: 0, rupt: 0 }; items.push(it); }
+        it.refs.push(x.ref); it.qte += x.qte; it.total += x.total != null ? x.total : x.qte * x.prix; it.rupt += x.rupture || 0;
       });
       items.forEach(function (it) { if (it.type === 'connu') it.prix = it.qte ? Math.round(it.total / it.qte * 10000) / 10000 : 0; });
       F.imp = { R: R, items: items, num: num };
@@ -8546,7 +8550,7 @@
   // avec son PDF. Sans la 036, ou si la facture y est déjà (même fournisseur, même n°), rien ne change pour le stock.
   function comptaDepuisStock(R, fo, file) {
     if (!R || !R.facture || !fo) return;
-    var tot = (R.lignes || []).reduce(function (s0, x) { return s0 + (x.total != null ? +x.total : (+x.qte || 0) * (+x.prix || 0)); }, 0);
+    var tot = (R.lignes || []).reduce(function (s0, x) { return s0 + (x.total != null ? +x.total : (+x.qte || 0) * (+x.prix || 0)) - (x.rupture ? x.rupture * (+x.prix || 0) : 0); }, 0);
     sb.rpc('compta_depuis_stock', { p_fournisseur: fo, p_numero: String(R.facture), p_date: /^\d{4}-\d\d-\d\d$/.test(R.date || '') ? R.date : null, p_montant: Math.round(tot * 100) / 100 }).then(function (r) {
       if (r.error || !r.data) return;
       var ch = 'stock/' + r.data + '.pdf';
@@ -8562,11 +8566,11 @@
     if (I.inconnu) return '<div class="ban warn"><b>Fournisseur pas encore reconnu.</b> L’import sait lire les factures ' + listeModeles() + '. Ajoutez les articles à la main avec « + Ajouter un article » et envoyez une facture de ce fournisseur à Claude pour qu’il l’ajoute. <button class="lnk" data-act="impno">Fermer</button></div>';
     var R = I.R, parL = {}; li.forEach(function (l) { parL[l.article_id] = l; });
     var h = '<div class="card" style="border:2px solid var(--gold)"><b>📄 Facture ' + esc(R.fournisseur) + (R.facture ? ' n° ' + esc(R.facture) : '') + (R.date ? ' du ' + R.date.split('-').reverse().join('/') : '') + '</b>'
-      + '<p class="mu" style="margin:4px 0 8px">Commande sur la facture : ' + (R.commandes.length ? esc(R.commandes.join(', ')) : 'non indiquée') + (!I.num && R.commandes.length ? ' · sera enregistrée comme référence de la commande' : '') + '. Vérifiez puis appliquez : rien n’entre en stock avant « Réceptionner ».</p>';
+      + '<p class="mu" style="margin:4px 0 8px">Commande sur la facture : ' + (R.commandes.length ? esc(R.commandes.join(', ')) : 'non indiquée') + (!I.num && R.commandes.length ? ' · sera enregistrée comme référence de la commande' : '') + '. Vérifiez puis appliquez : rien n’entre en stock avant « Tout reçu ».</p>';
     var vus = {}, nb2 = { maj: 0, ajout: 0, ok: 0 };
     h += I.items.map(function (it, i) {
       if (it.type === 'inconnu') {
-        return '<div class="it" style="flex-wrap:wrap"><div class="it-n"><b>' + esc(it.nom) + '<span class="ref">' + esc(it.ref) + '</span></b><span><span class="pill warn">inconnu dans l’appli</span> · ' + fr(it.qte) + ' × ' + eur(it.prix) + '</span></div>'
+        return '<div class="it" style="flex-wrap:wrap"><div class="it-n"><b>' + esc(it.nom) + '<span class="ref">' + esc(it.ref) + '</span></b><span><span class="pill warn">inconnu dans l’appli</span> · ' + fr(it.qte) + ' × ' + eur(it.prix) + rxRuptTxt(it.rupt) + '</span></div>'
           + '<select class="in" style="max-width:340px" data-impc="' + i + '"><option value="">Choisir…</option><option value="creer"' + (it.choix === 'creer' ? ' selected' : '') + '>➕ Créer une fiche article</option><option value="ignorer"' + (it.choix === 'ignorer' ? ' selected' : '') + '>Ignorer cette ligne</option><optgroup label="Associer à une fiche existante">'
           + S.articles.map(function (a) { return '<option value="' + a.id + '"' + (String(it.choix) === String(a.id) ? ' selected' : '') + '>' + esc(a.nom) + (a.reference && !estSR(a) ? ' — ' + esc(a.reference) : '') + '</option>'; }).join('') + '</optgroup></select></div>';
       }
@@ -8574,7 +8578,7 @@
       if (!l) { txt = '<span class="pill ok">ajouté à la commande</span> · ' + fr(it.qte) + ' × ' + eur(it.prix); nb2.ajout++; }
       else if (l.quantite !== it.qte || Math.abs(l.prix - it.prix) > 0.004) { txt = '<span class="pill warn">corrigé</span> · ' + (l.quantite !== it.qte ? 'quantité ' + fr(l.quantite) + ' → <b>' + fr(it.qte) + '</b>' : 'quantité ' + fr(it.qte)) + ' · prix ' + (Math.abs(l.prix - it.prix) > 0.004 ? eur(l.prix) + ' → <b>' + eur(it.prix) + '</b>' : eur(it.prix)); nb2.maj++; }
       else { txt = '<span class="pill">identique</span> · ' + fr(it.qte) + ' × ' + eur(it.prix); nb2.ok++; }
-      return '<div class="it"><div class="it-n"><b>' + esc(a.nom) + '<span class="ref">' + esc(it.refs.join(', ')) + '</span></b><span>' + txt + '</span></div></div>';
+      return '<div class="it"><div class="it-n"><b>' + esc(a.nom) + '<span class="ref">' + esc(it.refs.join(', ')) + '</span></b><span>' + txt + rxRuptTxt(it.rupt) + '</span></div></div>';
     }).join('');
     var absents = li.filter(function (l) { return !vus[l.article_id]; });
     if (absents.length) h += '<p class="mu" style="margin:10px 0 0"><b>Pas sur la facture</b> (inchangé) : ' + absents.map(function (l) { return esc((S.byId[l.article_id] || { nom: '?' }).nom); }).join(', ') + '</p>';
@@ -8602,15 +8606,15 @@
         var id = it.type === 'connu' ? it.article_id : it.choix === 'creer' ? it.article_id : it.choix && it.choix !== 'ignorer' ? +it.choix : null;
         if (!id) return;
         if (it.type === 'inconnu' && it.choix !== 'creer') { (alias[fid] = alias[fid] || {})[nRef(it.ref)] = id; aliasModif = true; }
-        var x = fin[id] = fin[id] || { qte: 0, total: 0 };
-        x.qte += it.qte; x.total += it.type === 'connu' ? it.total : (it.total != null ? it.total : it.qte * it.prix);
+        var x = fin[id] = fin[id] || { qte: 0, total: 0, rupt: 0 };
+        x.qte += it.qte; x.total += it.type === 'connu' ? it.total : (it.total != null ? it.total : it.qte * it.prix); x.rupt += it.rupt || 0;
       });
       var li = S.lignes[c.id] || [], parL = {}; li.forEach(function (l) { parL[l.article_id] = l; });
       var ops = [], ajouts = [];
       Object.keys(fin).forEach(function (id) {
         var x = fin[id], prix = x.qte ? Math.round(x.total / x.qte * 10000) / 10000 : 0, l = parL[id];
-        if (!l) ajouts.push({ commande_id: c.id, article_id: +id, quantite: x.qte, prix: prix });
-        else if (l.quantite !== x.qte || Math.abs(l.prix - prix) > 0.004) ops.push(sb.from('commande_lignes').update({ quantite: Math.max(x.qte, l.recu), prix: prix }).eq('id', l.id));
+        if (!l) ajouts.push(Object.assign({ commande_id: c.id, article_id: +id, quantite: x.qte, prix: prix }, x.rupt > 0 ? { rupture: x.rupt } : {}));
+        else if (l.quantite !== x.qte || Math.abs(l.prix - prix) > 0.004 || (+l.rupture || 0) !== x.rupt) ops.push(sb.from('commande_lignes').update(Object.assign({ quantite: Math.max(x.qte, l.recu), prix: prix }, x.rupt > 0 || +l.rupture > 0 ? { rupture: x.rupt } : {})).eq('id', l.id));
       });
       if (ajouts.length) ops.push(sb.from('commande_lignes').insert(ajouts));
       if (!I.num && I.R.commandes.length) ops.push(sb.from('commandes').update({ numero: I.R.commandes.join(', ') }).eq('id', c.id));

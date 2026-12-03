@@ -9,8 +9,20 @@
 --     le coût moyen est recalculé, la ligne repasse en reliquat si besoin.
 --  2. annuler_reception tient compte d'une correction déjà faite sur la même réception
 --     (on ne retire jamais deux fois la même quantité).
+--  3. commande_lignes.rupture : quantité en rupture chez le fournisseur (lue sur la facture, ex. Megadental
+--     « lignes en rupture provisoire »). Elle reste attendue ; « Tout reçu » ne la réceptionne pas.
+--     Elle diminue toute seule quand ce qui reste à recevoir devient plus petit (déclencheur).
 -- Rejouable : oui. Non destructive.
 -- =====================================================================
+
+alter table public.commande_lignes add column if not exists rupture numeric not null default 0;
+create or replace function public._ligne_rupture() returns trigger language plpgsql as $$
+begin
+  new.rupture := greatest(0, least(coalesce(new.rupture, 0), coalesce(new.quantite, 0) - coalesce(new.recu, 0)));
+  return new;
+end $$;
+drop trigger if exists ligne_rupture on public.commande_lignes;
+create trigger ligne_rupture before insert or update on public.commande_lignes for each row execute function public._ligne_rupture();
 
 create or replace function public.corriger_reception(p_ligne bigint, p_total numeric) returns jsonb
 language plpgsql security definer set search_path = public as $$

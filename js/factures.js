@@ -79,7 +79,17 @@
         else { var c = t.match(/N° COMMANDE\n(\d{6,})/); if (c) F.commandes.push(c[1]); }
       },
       commande: function () { return null; },
-      ligne: function (c) {
+      ligne: function (c, ctx) {
+        // Sous « Les lignes suivantes sont en rupture provisoire » : ref | [index *] désignation | qté commandée | prix réf | [remise] | prix net TTC
+        // (ni quantité livrée, ni total, ni TVA) : commandé, pas livré, reste attendu.
+        if (ctx && ctx.rupture && !estTva(c[c.length - 1])) {
+          var j = 1; while (j < c.length && !estNb(c[j])) j++;
+          var v = c.slice(j);
+          if (v.length < 2) return null;
+          var qr = num(v[0]), pr = num(v[v.length - 1]);
+          if (!(qr > 0) || !(pr >= 0)) return null;
+          return { nom: c.slice(1, j).join(' ').replace(/^(LQ|DG|S|M)\s*\*\s*/, ''), qte: qr, prix: pr, total: Math.round(qr * pr * 100) / 100, rupture: qr };
+        }
         // ref | désignation | [index] | qté commandée | qté livrée | prix réf | [remise] | prix net TTC | total TTC | TVA
         if (c.length < 6 || !estTva(c[c.length - 1])) return null;
         var n = c.length, q = c.slice(2).filter(estNb), k = 2;
@@ -179,13 +189,15 @@
     if (!mod) return F;
     mod.entete(t, F);
     if (mod.lire) mod.lire(lignes, F); else {
-    var cmd = F.commandes[0] || null, der = null;
+    var cmd = F.commandes[0] || null, der = null, ctx = { rupture: false };
     lignes.forEach(function (l) {
+      if (/rupture provisoire/i.test(l)) ctx.rupture = true;
+      else if (/BASE H\.?T\.|Bon de colisage|NET A PAYER|CONDITION DE REGLEMENT/i.test(l)) ctx.rupture = false;
       var k = mod.commande(l);
       if (k) { cmd = k; if (F.commandes.indexOf(k) < 0) F.commandes.push(k); der = null; return; }
       var c = l.split(' | ');
       if (mod.ref.test(c[0])) {
-        var x = mod.ligne(c);
+        var x = mod.ligne(c, ctx);
         if (x && x.qte != null && x.prix != null) {
           x.ref = c[0].replace('–', '-'); x.commande = cmd; F.lignes.push(x); der = x; return;
         }
@@ -199,7 +211,7 @@
     var vus = {};
     F.lignes = F.lignes.filter(function (x) {
       var k = x.commande + '|' + x.ref + '|' + x.prix + (mod.cleNom ? '|' + x.nom : '');
-      if (vus[k]) { vus[k].qte += x.qte; vus[k].total = (vus[k].total || 0) + (x.total || 0); return false; }
+      if (vus[k]) { vus[k].qte += x.qte; vus[k].total = (vus[k].total || 0) + (x.total || 0); if (x.rupture) vus[k].rupture = (vus[k].rupture || 0) + x.rupture; return false; }
       vus[k] = x; return true;
     });
     return F;
