@@ -7573,7 +7573,7 @@
       var a = S.byId[l.article_id] || { nom: (l.article_nom || 'article') + ' (supprimé)' }, reste = Math.max(0, l.quantite - l.recu), r = F.rx[l.id] || {}, rf = a.id ? refChez(a, c.fournisseur_id) : '';
       return '<div class="it" style="flex-wrap:wrap"><div class="it-n"><b>' + (a.id ? lA(a.id, a.nom) : esc(a.nom)) + '</b><span style="display:block;font-weight:700;color:var(--ink2)">Réf. ' + (rf ? esc(rf) : '<span class="pill warn">SR</span>') + '</span><span>Commandé ' + fr(l.quantite) + ' · reçu ' + fr(l.recu) + (l.gratuit ? ' + ' + fr(l.gratuit) + ' offert(s)' : '') + ' · ' + eur(l.prix) + (l.reliquat_abandonne ? ' · <span class="pill">reliquat abandonné</span>' : reste && c.statut !== 'attente' ? ' · <span class="pill warn">reste ' + fr(reste) + '</span>' : '') + '</span></div>'
         + (ouverte && !l.reliquat_abandonne && a.id && +l.quantite > 0 && +l.recu >= +l.quantite && !(F.rxOuv || {})[l.id] ? '<div class="row" style="gap:6px"><span class="pill ok">✔ Tout est reçu</span><button class="btn l sm" title="Saisir un surplus ou un article offert arrivé en plus" data-rxouv="' + l.id + '">Modifier</button></div>'
-        : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row" style="gap:6px"><label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : reste) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + '</div>' : '') + '</div>';
+        : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row wrap rx-l" style="gap:6px">' + (reste ? '<button class="btn sm rx-tout" data-rxl="' + l.id + '" title="Les ' + fr(reste) + ' qui restent sont arrivés"' + (F.busy ? ' disabled' : '') + '>' + ico('ok', 16, 2.6) + 'Tout reçu</button>' : '') + '<label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : reste) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + '</div>' : '') + '</div>';
     }).join('') + (ouverte ? '<div class="row wrap" style="margin-top:12px;gap:8px"><span class="grow mu">Les quantités offertes entrent en stock sans valeur.</span><button class="btn' + (btnTout ? ' l' : '') + '" data-act="rxgo"' + (F.busy ? ' disabled' : '') + '>' + (btnTout ? 'Réceptionner ce qui est saisi' : 'Réceptionner') + '</button>' + btnTout + '</div>' : '') + '</div>';
     var lots = {}; F.recs.forEach(function (m) { if (m.type === 'reception') (lots[m.lot] = lots[m.lot] || []).push(m); });
     var ks = Object.keys(lots);
@@ -7583,14 +7583,15 @@
     }).join('') + '</div>';
     return h;
   }
-  async function receptionner(tout) {
+  async function receptionner(tout, seule) {
     var F = S.fiche, c = S.commandes.filter(function (x) { return x.id === F.id; })[0], li = S.lignes[c.id] || [];
     if (F.busy) return;
+    if (seule) li = li.filter(function (l) { return String(l.id) === String(seule); });
     if (tout) {
       var reste = li.filter(function (l) { return !l.reliquat_abandonne && l.article_id && +l.quantite > +l.recu; });
       var val = reste.reduce(function (t, l) { return t + (l.quantite - l.recu) * (+l.prix || 0); }, 0);
       if (!reste.length) { toast('Tout est déjà reçu'); return; }
-      if (!(await demander('Tout est arrivé ?', reste.length + ' ' + pl(reste.length, 'ligne') + ' : toutes les quantités commandées qui restaient entrent en réserve (' + eur(val) + ' TTC). Les quantités offertes saisies sont gardées.', 'Tout reçu'))) return;
+      if (!seule && !(await demander('Tout est arrivé ?', reste.length + ' ' + pl(reste.length, 'ligne') + ' : toutes les quantités commandées qui restaient entrent en réserve (' + eur(val) + ' TTC). Les quantités offertes saisies sont gardées.', 'Tout reçu'))) return;
     }
     var lignes = li.filter(function (l) { return !l.reliquat_abandonne && l.article_id; }).map(function (l) {
       var r = F.rx[l.id] || {}, q = !tout && r.q != null ? nb(String(r.q).replace(',', '.')) : Math.max(0, l.quantite - l.recu);
@@ -7602,7 +7603,8 @@
       F.busy = false;
       if (r.error) { toast(msgErr(r.error)); render(); return; }
       toast('✔ Réception enregistrée : ' + r.data.lignes + ' ligne(s), ' + eur(r.data.valeur) + (r.data.statut === 'partielle' ? ' · reliquat attendu' : ''));
-      F.rx = {}; Promise.all([charger(), chargerCommandes()]).then(function () { ouvrirCommande(c.id); });
+      var garde = {}; if (seule) { garde = Object.assign({}, F.rx); delete garde[seule]; }
+      F.rx = {}; Promise.all([charger(), chargerCommandes()]).then(function () { ouvrirCommande(c.id); if (seule && S.fiche) { S.fiche.rx = garde; render(); } });
     });
   }
   async function annulerReception(lot) {
@@ -9194,6 +9196,7 @@
     if (d.act === 'ncgo') { var N = S.nc; return creerCommande(+N.fid, N.l.map(function (l) { return { article_id: l.article_id, quantite: nb(String(l.quantite).replace(',', '.')), prix: nb(String(l.prix).replace(',', '.')) }; }), N.num.trim()).then(function () { S.nc = { fid: '', num: '', q: '', l: [] }; }); }
     if (d.act === 'rxgo') return receptionner();
     if (d.act === 'rxtout') return receptionner(true);
+    if (d.rxl) return receptionner(true, d.rxl);
     if (d.rxundo) return annulerReception(d.rxundo);
     if (d.rxab) return abandonnerReste(+d.rxab);
     if (d.rxouv && S.fiche) { (S.fiche.rxOuv = S.fiche.rxOuv || {})[d.rxouv] = 1; render(); var ix = document.querySelector('[data-rxq="' + d.rxouv + '"]'); if (ix) { ix.focus(); ix.select(); } return; }
