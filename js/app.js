@@ -7571,9 +7571,12 @@
     var btnTout = ouverte && aRecevoir.length ? '<button class="btn rx-tout" data-act="rxtout"' + (F.busy ? ' disabled' : '') + '>' + ico('ok', 18, 2.6) + 'Tout reçu</button>' : '';
     h += '<div class="card fx-c fx-lignes"><div class="rx-hd"><h3 class="fx-h">Lignes' + (ouverte ? ' <span class="mu">· ' + (aRecevoir.length ? 'tout est arrivé : « Tout reçu » ; une partie seulement : tapez la quantité arrivée, le bouton de la ligne l’enregistre' : 'tout est reçu') + '</span>' : '') + '</h3>' + btnTout + '</div>' + rxSections(li, ouverte, function (l) {
       var a = S.byId[l.article_id] || { nom: (l.article_nom || 'article') + ' (supprimé)' }, reste = Math.max(0, l.quantite - l.recu), r = F.rx[l.id] || {}, rf = a.id ? refChez(a, c.fournisseur_id) : '';
-      return '<div class="it" style="flex-wrap:wrap"><div class="it-n"><b>' + (a.id ? lA(a.id, a.nom) : esc(a.nom)) + '</b><span style="display:block;font-weight:700;color:var(--ink2)">Réf. ' + (rf ? esc(rf) : '<span class="pill warn">SR</span>') + '</span><span>Commandé ' + fr(l.quantite) + ' · reçu ' + fr(l.recu) + (l.gratuit ? ' + ' + fr(l.gratuit) + ' offert(s)' : '') + ' · ' + eur(l.prix) + (l.reliquat_abandonne ? ' · <span class="pill">reliquat abandonné</span>' : reste && c.statut !== 'attente' ? ' · <span class="pill warn">reste ' + fr(reste) + '</span>' : '') + '</span></div>'
-        + (ouverte && !l.reliquat_abandonne && a.id && +l.quantite > 0 && +l.recu >= +l.quantite && !(F.rxOuv || {})[l.id] ? '<div class="row" style="gap:6px"><span class="pill ok">✔ Tout est reçu</span><button class="btn l sm" title="Saisir un surplus ou un article offert arrivé en plus" data-rxouv="' + l.id + '">Modifier</button></div>'
-        : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row wrap rx-l" style="gap:6px">' + rxBouton(l, r, F.busy) + '<label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : reste) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + '</div>' : '') + '</div>';
+      var corr = (F.cor || {})[l.id], btnCorr = '<button class="btn l sm" title="Une erreur de saisie ? Indiquer le total vraiment reçu" data-rxcor="' + l.id + '">Corriger</button>';
+      return '<div class="it' + (corr ? ' rx-corr-it' : '') + '" style="flex-wrap:wrap"><div class="it-n"><b>' + (a.id ? lA(a.id, a.nom) : esc(a.nom)) + '</b><span style="display:block;font-weight:700;color:var(--ink2)">Réf. ' + (rf ? esc(rf) : '<span class="pill warn">SR</span>') + '</span><span>Commandé ' + fr(l.quantite) + ' · reçu ' + fr(l.recu) + (l.gratuit ? ' + ' + fr(l.gratuit) + ' offert(s)' : '') + ' · ' + eur(l.prix) + (l.reliquat_abandonne ? ' · <span class="pill">reliquat abandonné</span>' : reste && c.statut !== 'attente' ? ' · <span class="pill warn">reste ' + fr(reste) + '</span>' : '') + '</span></div>'
+        + (corr ? rxCorrH(l, corr, F.busy)
+        : ouverte && !l.reliquat_abandonne && a.id && +l.quantite > 0 && +l.recu >= +l.quantite ? '<div class="row" style="gap:6px"><span class="pill ok">✔ Tout est reçu</span>' + btnCorr + '</div>'
+        : !ouverte && c.statut !== 'close' && a.id && (+l.recu > 0) ? '<div class="row" style="gap:6px">' + btnCorr + '</div>'
+        : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row wrap rx-l" style="gap:6px">' + rxBouton(l, r, F.busy) + '<label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : reste) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + (+l.recu > 0 ? btnCorr : '') + '</div>' : '') + '</div>';
     }) + (ouverte ? '<div class="row wrap" style="margin-top:12px;gap:8px"><span class="grow mu">Chaque ligne s’enregistre dès qu’on touche son bouton ; ce qui manque reste attendu (reliquat). Les quantités offertes entrent en stock sans valeur.</span>' + btnTout + '</div>' : '') + '</div>';
     var lots = {}; F.recs.forEach(function (m) { if (m.type === 'reception') (lots[m.lot] = lots[m.lot] || []).push(m); });
     var ks = Object.keys(lots);
@@ -7597,6 +7600,33 @@
     if (rel.length) h += '<div class="rx-rel">' + t('warn', 'Reliquats', rel.length, 'une partie est déjà arrivée, le reste est attendu') + rel.map(fn).join('') + '</div>';
     if (ok.length) h += t('ok', 'Terminé', ok.length, 'tout reçu, ou reste abandonné') + ok.map(fn).join('');
     return h;
+  }
+  // Corriger une ligne déjà réceptionnée : on tape le total vraiment reçu
+  function rxCorrH(l, k, busy) {
+    var v = k.v != null ? k.v : l.recu, n = String(v).trim() === '' ? NaN : nb(String(v).replace(',', '.')), diff = isNaN(n) ? 0 : n - l.recu;
+    var info = isNaN(n) || n < 0 ? 'Tapez le total vraiment reçu.' : diff === 0 ? 'Rien ne change (reçu ' + fr(l.recu) + ').' : diff < 0 ? fr(-diff) + (-diff > 1 ? ' sortent' : ' sort') + ' de la réserve' + (n < l.quantite ? ' ; il restera ' + fr(l.quantite - n) + ' en reliquat' : '') + '.' : fr(diff) + ' de plus ' + (diff > 1 ? 'entrent' : 'entre') + ' en réserve.';
+    return '<div class="rx-corr"><label class="mu">Reçu en tout<input class="in" inputmode="decimal" data-rxcv="' + l.id + '" value="' + esc(v) + '" aria-label="Total reçu"></label><span class="mu rx-ci" id="rxci' + l.id + '">sur ' + fr(l.quantite) + ' commandé(s) · ' + info + '</span>'
+      + '<button class="btn l sm" data-rxcx="' + l.id + '">Annuler</button><button class="btn sm" data-rxcok="' + l.id + '"' + (busy ? ' disabled' : '') + '>Enregistrer la correction</button></div>';
+  }
+  function rxCorriger(id) {
+    var F = S.fiche, c = S.commandes.filter(function (x) { return x.id === F.id; })[0], l = (S.lignes[c.id] || []).filter(function (y) { return String(y.id) === String(id); })[0], k = (F.cor || {})[id];
+    if (!l || !k || F.busy) return;
+    var n = String(k.v).trim() === '' ? NaN : nb(String(k.v).replace(',', '.'));
+    if (isNaN(n) || n < 0) { toast('Tapez le total vraiment reçu'); return; }
+    if (n === +l.recu) { delete F.cor[id]; render(); return; }
+    F.busy = true; render();
+    sb.rpc('corriger_reception', { p_ligne: +id, p_total: n }).then(function (r) {
+      F.busy = false;
+      if (r.error) { toast(/corriger_reception|function/i.test(r.error.message || '') ? 'La mise à jour 037 de la base n’est pas encore faite' : msgErr(r.error)); render(); return; }
+      toast('✔ Corrigé : reçu ' + fr(n) + ' au lieu de ' + fr(l.recu) + (r.data && r.data.reserve_insuffisante ? ' (la réserve n’en avait pas assez : vérifiez le stock)' : ''));
+      var garde = Object.assign({}, F.rx); F.rx = {};
+      Promise.all([charger(), chargerCommandes()]).then(function () { ouvrirCommande(c.id); if (S.fiche) { S.fiche.rx = garde; render(); } });
+    });
+  }
+  function rxCorrMaj(id) {
+    var F = S.fiche, c = F && S.commandes.filter(function (x) { return x.id === F.id; })[0], l = c && (S.lignes[c.id] || []).filter(function (y) { return String(y.id) === String(id); })[0];
+    var el = document.getElementById('rxci' + id); if (!l || !el) return;
+    var tmp = document.createElement('div'); tmp.innerHTML = rxCorrH(l, F.cor[id], F.busy); var n = tmp.querySelector('#rxci' + id); if (n) el.textContent = n.textContent;
   }
   // Bouton d'une ligne : « Tout reçu » si la quantité tapée = ce qui reste, sinon « Recevoir N » (reliquat enregistré tout de suite)
   function rxEtat(l, r) {
@@ -7639,7 +7669,7 @@
       F.rx = {}; Promise.all([charger(), chargerCommandes()]).then(function () { ouvrirCommande(c.id); if (seule && S.fiche) { S.fiche.rx = garde; render(); } });
     });
   }
-  document.addEventListener('keydown', function (e) { var t = e.target; if (e.key === 'Enter' && t && t.dataset && (t.dataset.rxq || t.dataset.rxg) && S.fiche && S.fiche.type === 'commande') { e.preventDefault(); var b = document.querySelector('[data-rxl="' + (t.dataset.rxq || t.dataset.rxg) + '"]'); if (b && !b.disabled) receptionner(false, t.dataset.rxq || t.dataset.rxg); } });
+  document.addEventListener('keydown', function (e) { var t = e.target; if (e.key === 'Enter' && t && t.dataset && t.dataset.rxcv) { e.preventDefault(); rxCorriger(t.dataset.rxcv); return; } if (e.key === 'Enter' && t && t.dataset && (t.dataset.rxq || t.dataset.rxg) && S.fiche && S.fiche.type === 'commande') { e.preventDefault(); var b = document.querySelector('[data-rxl="' + (t.dataset.rxq || t.dataset.rxg) + '"]'); if (b && !b.disabled) receptionner(false, t.dataset.rxq || t.dataset.rxg); } });
   async function annulerReception(lot) {
     if (!(await demander('Annuler cette réception ?', 'Les quantités sortent de la réserve et le coût moyen est recalculé.', 'Annuler la réception', true))) return;
     sb.rpc('annuler_reception', { p_lot: lot }).then(function (r) {
@@ -9232,7 +9262,9 @@
     if (d.rxl) return receptionner(false, d.rxl);
     if (d.rxundo) return annulerReception(d.rxundo);
     if (d.rxab) return abandonnerReste(+d.rxab);
-    if (d.rxouv && S.fiche) { (S.fiche.rxOuv = S.fiche.rxOuv || {})[d.rxouv] = 1; render(); var ix = document.querySelector('[data-rxq="' + d.rxouv + '"]'); if (ix) { ix.focus(); ix.select(); } return; }
+    if (d.rxcor && S.fiche) { (S.fiche.cor = S.fiche.cor || {})[d.rxcor] = { v: null }; render(); var ic = document.querySelector('[data-rxcv="' + d.rxcor + '"]'); if (ic) { ic.focus(); ic.select(); } return; }
+    if (d.rxcx && S.fiche && S.fiche.cor) { delete S.fiche.cor[d.rxcx]; render(); return; }
+    if (d.rxcok) return rxCorriger(d.rxcok);
     if (d.act === 'cclose') return cloturerCommande();
     if (d.act === 'impno') { S.fiche.imp = null; render(); return; }
     if (d.act === 'impok') return appliquerImport();
@@ -9471,6 +9503,7 @@
     else if (t.id === 'caq') { S.fiche.ajout.q = t.value; render(); var ca = document.getElementById('caq'); if (ca) { ca.focus(); ca.setSelectionRange(ca.value.length, ca.value.length); } }
     else if (t.id === 'ncq') { S.nc.q = t.value; render(); }
     else if (t.dataset && t.dataset.ncl != null) { S.nc.l[+t.dataset.ncl][t.dataset.nck] = t.value; }
+    else if (t.dataset && t.dataset.rxcv && S.fiche && S.fiche.cor && S.fiche.cor[t.dataset.rxcv]) { S.fiche.cor[t.dataset.rxcv].v = t.value; rxCorrMaj(t.dataset.rxcv); }
     else if (t.dataset && t.dataset.rxq) { (S.fiche.rx[t.dataset.rxq] = S.fiche.rx[t.dataset.rxq] || {}).q = t.value; rxMaj(t.dataset.rxq); }
     else if (t.dataset && t.dataset.rxg) { (S.fiche.rx[t.dataset.rxg] = S.fiche.rx[t.dataset.rxg] || {}).g = t.value; rxMaj(t.dataset.rxg); }
     else if (t.dataset && t.dataset.afF && S.fiche) { S.fiche.d[t.dataset.afF] = t.type === 'checkbox' ? t.checked : t.value; if (t.type === 'checkbox') render(); }

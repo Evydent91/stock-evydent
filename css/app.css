@@ -3721,3 +3721,10 @@ body.kt-tel-on .toast{bottom:calc(var(--nav,64px) + 20px)}
 .rx-sec.warn{color:var(--warn);margin-top:0}
 .rx-rel{background:var(--warnbg);border-radius:14px;padding:12px 14px 4px;margin:14px -6px 6px}
 .rx-rel .it{border-color:rgba(154,74,11,.15)}
+/* Réception : corriger une ligne */
+.rx-corr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:1 1 420px}
+.rx-corr label{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.rx-corr .in{width:86px;height:42px;border-color:var(--navy)}
+.rx-ci{font-size:13.5px;flex:1 1 180px;text-align:right}
+.it.rx-corr-it{background:#f3f6f8;border-radius:12px;padding-left:10px;padding-right:10px}
+@media (max-width:600px){.rx-ci{text-align:left;flex-basis:100%}}
