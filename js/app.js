@@ -7569,18 +7569,33 @@
     }
     var aRecevoir = li.filter(function (l) { return !l.reliquat_abandonne && l.article_id && +l.quantite > +l.recu; });
     var btnTout = ouverte && aRecevoir.length ? '<button class="btn rx-tout" data-act="rxtout"' + (F.busy ? ' disabled' : '') + '>' + ico('ok', 18, 2.6) + 'Tout reçu</button>' : '';
-    h += '<div class="card fx-c fx-lignes"><div class="rx-hd"><h3 class="fx-h">Lignes' + (ouverte ? ' <span class="mu">· ' + (aRecevoir.length ? 'tout est arrivé : « Tout reçu » ; une partie seulement : tapez la quantité arrivée, le bouton de la ligne l’enregistre' : 'tout est reçu') + '</span>' : '') + '</h3>' + btnTout + '</div>' + li.map(function (l) {
+    h += '<div class="card fx-c fx-lignes"><div class="rx-hd"><h3 class="fx-h">Lignes' + (ouverte ? ' <span class="mu">· ' + (aRecevoir.length ? 'tout est arrivé : « Tout reçu » ; une partie seulement : tapez la quantité arrivée, le bouton de la ligne l’enregistre' : 'tout est reçu') + '</span>' : '') + '</h3>' + btnTout + '</div>' + rxSections(li, ouverte, function (l) {
       var a = S.byId[l.article_id] || { nom: (l.article_nom || 'article') + ' (supprimé)' }, reste = Math.max(0, l.quantite - l.recu), r = F.rx[l.id] || {}, rf = a.id ? refChez(a, c.fournisseur_id) : '';
       return '<div class="it" style="flex-wrap:wrap"><div class="it-n"><b>' + (a.id ? lA(a.id, a.nom) : esc(a.nom)) + '</b><span style="display:block;font-weight:700;color:var(--ink2)">Réf. ' + (rf ? esc(rf) : '<span class="pill warn">SR</span>') + '</span><span>Commandé ' + fr(l.quantite) + ' · reçu ' + fr(l.recu) + (l.gratuit ? ' + ' + fr(l.gratuit) + ' offert(s)' : '') + ' · ' + eur(l.prix) + (l.reliquat_abandonne ? ' · <span class="pill">reliquat abandonné</span>' : reste && c.statut !== 'attente' ? ' · <span class="pill warn">reste ' + fr(reste) + '</span>' : '') + '</span></div>'
         + (ouverte && !l.reliquat_abandonne && a.id && +l.quantite > 0 && +l.recu >= +l.quantite && !(F.rxOuv || {})[l.id] ? '<div class="row" style="gap:6px"><span class="pill ok">✔ Tout est reçu</span><button class="btn l sm" title="Saisir un surplus ou un article offert arrivé en plus" data-rxouv="' + l.id + '">Modifier</button></div>'
         : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row wrap rx-l" style="gap:6px">' + rxBouton(l, r, F.busy) + '<label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : reste) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + '</div>' : '') + '</div>';
-    }).join('') + (ouverte ? '<div class="row wrap" style="margin-top:12px;gap:8px"><span class="grow mu">Chaque ligne s’enregistre dès qu’on touche son bouton ; ce qui manque reste attendu (reliquat). Les quantités offertes entrent en stock sans valeur.</span>' + btnTout + '</div>' : '') + '</div>';
+    }) + (ouverte ? '<div class="row wrap" style="margin-top:12px;gap:8px"><span class="grow mu">Chaque ligne s’enregistre dès qu’on touche son bouton ; ce qui manque reste attendu (reliquat). Les quantités offertes entrent en stock sans valeur.</span>' + btnTout + '</div>' : '') + '</div>';
     var lots = {}; F.recs.forEach(function (m) { if (m.type === 'reception') (lots[m.lot] = lots[m.lot] || []).push(m); });
     var ks = Object.keys(lots);
     if (ks.length) h += '<div class="card fx-c"><h3 class="fx-h">Réceptions</h3>' + ks.map(function (k) {
       var ms = lots[k], annule = ms.every(function (m) { return m.statut === 'annule'; });
       return '<div class="it"><div class="it-n"><b>' + quand(ms[0].cree_le) + ' · ' + esc(ms[0].auteur_nom || '') + (annule ? ' <span class="pill">annulée</span>' : '') + '</b><span>' + ms.map(function (m) { var a = S.byId[m.article_id] || { nom: '?' }; return esc(a.nom) + ' × ' + fr(m.quantite - (m.gratuit || 0)) + (m.gratuit ? ' + ' + fr(m.gratuit) + ' offert(s)' : ''); }).join(', ') + '</span></div>' + (annule ? '' : '<button class="btn l sm" data-rxundo="' + k + '">Annuler</button>') + '</div>';
     }).join('') + '</div>';
+    return h;
+  }
+  // Lignes d'une commande ouverte rangées en trois parties : à recevoir, reliquats (une partie déjà arrivée), reçu
+  function rxSections(li, ouverte, fn) {
+    if (!ouverte) return li.map(fn).join('');
+    var att = [], rel = [], ok = [];
+    li.forEach(function (l) {
+      var reste = !l.reliquat_abandonne && l.article_id ? Math.max(0, l.quantite - l.recu) : 0;
+      if (!reste) ok.push(l); else if (+l.recu > 0 || +l.gratuit > 0) rel.push(l); else att.push(l);
+    });
+    var t = function (cls, titre, n, sous) { return '<h4 class="rx-sec ' + cls + '">' + titre + ' · ' + n + (sous ? '<span>' + sous + '</span>' : '') + '</h4>'; };
+    var h = '';
+    if (att.length) h += (rel.length || ok.length ? t('', 'À recevoir', att.length, '') : '') + att.map(fn).join('');
+    if (rel.length) h += '<div class="rx-rel">' + t('warn', 'Reliquats', rel.length, 'une partie est déjà arrivée, le reste est attendu') + rel.map(fn).join('') + '</div>';
+    if (ok.length) h += t('ok', 'Terminé', ok.length, 'tout reçu, ou reste abandonné') + ok.map(fn).join('');
     return h;
   }
   // Bouton d'une ligne : « Tout reçu » si la quantité tapée = ce qui reste, sinon « Recevoir N » (reliquat enregistré tout de suite)

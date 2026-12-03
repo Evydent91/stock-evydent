@@ -3714,3 +3714,10 @@ body.kt-tel-on .toast{bottom:calc(var(--nav,64px) + 20px)}
 .btn.rx-tout.rx-part:hover{background:var(--navy2)}
 .btn.rx-tout:disabled{background:var(--soft);color:var(--mute);cursor:default}
 @media (max-width:600px){.rx-l{width:100%}.rx-l .btn.rx-tout{flex:1 1 100%}}
+/* Réception : parties À recevoir / Reliquats / Reçu */
+.rx-sec{margin:16px 0 2px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rx-sec span{text-transform:none;letter-spacing:0;font-weight:600;font-size:13.5px}
+.rx-sec.ok{color:var(--ok)}
+.rx-sec.warn{color:var(--warn);margin-top:0}
+.rx-rel{background:var(--warnbg);border-radius:14px;padding:12px 14px 4px;margin:14px -6px 6px}
+.rx-rel .it{border-color:rgba(154,74,11,.15)}
