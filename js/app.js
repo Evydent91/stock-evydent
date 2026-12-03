@@ -7569,12 +7569,12 @@
     }
     var aRecevoir = li.filter(function (l) { return !l.reliquat_abandonne && l.article_id && +l.quantite > +l.recu; });
     var btnTout = ouverte && aRecevoir.length ? '<button class="btn rx-tout" data-act="rxtout"' + (F.busy ? ' disabled' : '') + '>' + ico('ok', 18, 2.6) + 'Tout reçu</button>' : '';
-    h += '<div class="card fx-c fx-lignes"><div class="rx-hd"><h3 class="fx-h">Lignes' + (ouverte ? ' <span class="mu">· ' + (aRecevoir.length ? 'livraison complète : « Tout reçu » ; sinon, saisir ce qui est arrivé' : 'tout est reçu') + '</span>' : '') + '</h3>' + btnTout + '</div>' + li.map(function (l) {
+    h += '<div class="card fx-c fx-lignes"><div class="rx-hd"><h3 class="fx-h">Lignes' + (ouverte ? ' <span class="mu">· ' + (aRecevoir.length ? 'tout est arrivé : « Tout reçu » ; une partie seulement : tapez la quantité arrivée, le bouton de la ligne l’enregistre' : 'tout est reçu') + '</span>' : '') + '</h3>' + btnTout + '</div>' + li.map(function (l) {
       var a = S.byId[l.article_id] || { nom: (l.article_nom || 'article') + ' (supprimé)' }, reste = Math.max(0, l.quantite - l.recu), r = F.rx[l.id] || {}, rf = a.id ? refChez(a, c.fournisseur_id) : '';
       return '<div class="it" style="flex-wrap:wrap"><div class="it-n"><b>' + (a.id ? lA(a.id, a.nom) : esc(a.nom)) + '</b><span style="display:block;font-weight:700;color:var(--ink2)">Réf. ' + (rf ? esc(rf) : '<span class="pill warn">SR</span>') + '</span><span>Commandé ' + fr(l.quantite) + ' · reçu ' + fr(l.recu) + (l.gratuit ? ' + ' + fr(l.gratuit) + ' offert(s)' : '') + ' · ' + eur(l.prix) + (l.reliquat_abandonne ? ' · <span class="pill">reliquat abandonné</span>' : reste && c.statut !== 'attente' ? ' · <span class="pill warn">reste ' + fr(reste) + '</span>' : '') + '</span></div>'
         + (ouverte && !l.reliquat_abandonne && a.id && +l.quantite > 0 && +l.recu >= +l.quantite && !(F.rxOuv || {})[l.id] ? '<div class="row" style="gap:6px"><span class="pill ok">✔ Tout est reçu</span><button class="btn l sm" title="Saisir un surplus ou un article offert arrivé en plus" data-rxouv="' + l.id + '">Modifier</button></div>'
-        : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row wrap rx-l" style="gap:6px">' + (reste ? '<button class="btn sm rx-tout" data-rxl="' + l.id + '" title="Les ' + fr(reste) + ' qui restent sont arrivés"' + (F.busy ? ' disabled' : '') + '>' + ico('ok', 16, 2.6) + 'Tout reçu</button>' : '') + '<label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : reste) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + '</div>' : '') + '</div>';
-    }).join('') + (ouverte ? '<div class="row wrap" style="margin-top:12px;gap:8px"><span class="grow mu">Les quantités offertes entrent en stock sans valeur.</span><button class="btn' + (btnTout ? ' l' : '') + '" data-act="rxgo"' + (F.busy ? ' disabled' : '') + '>' + (btnTout ? 'Réceptionner ce qui est saisi' : 'Réceptionner') + '</button>' + btnTout + '</div>' : '') + '</div>';
+        : ouverte && !l.reliquat_abandonne && a.id ? '<div class="row wrap rx-l" style="gap:6px">' + rxBouton(l, r, F.busy) + '<label class="mu" style="font-size:13px">Reçu<input class="in" style="width:80px;height:42px" inputmode="decimal" data-rxq="' + l.id + '" value="' + esc(r.q != null ? r.q : reste) + '"></label><label class="mu" style="font-size:13px">Offert<input class="in" style="width:70px;height:42px" inputmode="decimal" data-rxg="' + l.id + '" value="' + esc(r.g || '') + '" placeholder="0"></label>' + (reste ? '<button class="btn l sm" title="Ne plus attendre le reste" data-rxab="' + l.id + '">Abandonner le reste</button>' : '') + '</div>' : '') + '</div>';
+    }).join('') + (ouverte ? '<div class="row wrap" style="margin-top:12px;gap:8px"><span class="grow mu">Chaque ligne s’enregistre dès qu’on touche son bouton ; ce qui manque reste attendu (reliquat). Les quantités offertes entrent en stock sans valeur.</span>' + btnTout + '</div>' : '') + '</div>';
     var lots = {}; F.recs.forEach(function (m) { if (m.type === 'reception') (lots[m.lot] = lots[m.lot] || []).push(m); });
     var ks = Object.keys(lots);
     if (ks.length) h += '<div class="card fx-c"><h3 class="fx-h">Réceptions</h3>' + ks.map(function (k) {
@@ -7582,6 +7582,23 @@
       return '<div class="it"><div class="it-n"><b>' + quand(ms[0].cree_le) + ' · ' + esc(ms[0].auteur_nom || '') + (annule ? ' <span class="pill">annulée</span>' : '') + '</b><span>' + ms.map(function (m) { var a = S.byId[m.article_id] || { nom: '?' }; return esc(a.nom) + ' × ' + fr(m.quantite - (m.gratuit || 0)) + (m.gratuit ? ' + ' + fr(m.gratuit) + ' offert(s)' : ''); }).join(', ') + '</span></div>' + (annule ? '' : '<button class="btn l sm" data-rxundo="' + k + '">Annuler</button>') + '</div>';
     }).join('') + '</div>';
     return h;
+  }
+  // Bouton d'une ligne : « Tout reçu » si la quantité tapée = ce qui reste, sinon « Recevoir N » (reliquat enregistré tout de suite)
+  function rxEtat(l, r) {
+    var reste = Math.max(0, l.quantite - l.recu), q = r.q != null ? (String(r.q).trim() === '' ? 0 : nb(String(r.q).replace(',', '.'))) : reste, g = nb(String(r.g || 0).replace(',', '.'));
+    if (!(q > 0) && !(g > 0)) return { t: reste ? 'Saisir la quantité' : 'Rien à recevoir', off: true };
+    if (reste > 0 && q === reste) return { t: 'Tout reçu' + (g > 0 ? ' + ' + fr(g) + ' offert' : ''), tout: true };
+    if (q > 0) return { t: 'Recevoir ' + fr(q) + (g > 0 ? ' + ' + fr(g) + ' offert' : '') + (reste && q < reste ? ' sur ' + fr(reste) : '') };
+    return { t: 'Recevoir ' + fr(g) + ' offert' };
+  }
+  function rxBouton(l, r, busy) {
+    var e = rxEtat(l, r || {});
+    return '<button class="btn sm rx-tout' + (e.tout ? '' : ' rx-part') + '" data-rxl="' + l.id + '"' + (busy || e.off ? ' disabled' : '') + '>' + ico('ok', 16, 2.6) + '<span>' + e.t + '</span></button>';
+  }
+  function rxMaj(id) {
+    var F = S.fiche, c = F && S.commandes.filter(function (x) { return x.id === F.id; })[0], l = c && (S.lignes[c.id] || []).filter(function (y) { return String(y.id) === String(id); })[0];
+    var b = l && document.querySelector('[data-rxl="' + id + '"]'); if (!b) return;
+    var e = rxEtat(l, F.rx[id] || {}); b.disabled = !!e.off || !!F.busy; b.classList.toggle('rx-part', !e.tout); var sp = b.querySelector('span'); if (sp) sp.textContent = e.t;
   }
   async function receptionner(tout, seule) {
     var F = S.fiche, c = S.commandes.filter(function (x) { return x.id === F.id; })[0], li = S.lignes[c.id] || [];
@@ -7607,6 +7624,7 @@
       F.rx = {}; Promise.all([charger(), chargerCommandes()]).then(function () { ouvrirCommande(c.id); if (seule && S.fiche) { S.fiche.rx = garde; render(); } });
     });
   }
+  document.addEventListener('keydown', function (e) { var t = e.target; if (e.key === 'Enter' && t && t.dataset && (t.dataset.rxq || t.dataset.rxg) && S.fiche && S.fiche.type === 'commande') { e.preventDefault(); var b = document.querySelector('[data-rxl="' + (t.dataset.rxq || t.dataset.rxg) + '"]'); if (b && !b.disabled) receptionner(false, t.dataset.rxq || t.dataset.rxg); } });
   async function annulerReception(lot) {
     if (!(await demander('Annuler cette réception ?', 'Les quantités sortent de la réserve et le coût moyen est recalculé.', 'Annuler la réception', true))) return;
     sb.rpc('annuler_reception', { p_lot: lot }).then(function (r) {
@@ -9196,7 +9214,7 @@
     if (d.act === 'ncgo') { var N = S.nc; return creerCommande(+N.fid, N.l.map(function (l) { return { article_id: l.article_id, quantite: nb(String(l.quantite).replace(',', '.')), prix: nb(String(l.prix).replace(',', '.')) }; }), N.num.trim()).then(function () { S.nc = { fid: '', num: '', q: '', l: [] }; }); }
     if (d.act === 'rxgo') return receptionner();
     if (d.act === 'rxtout') return receptionner(true);
-    if (d.rxl) return receptionner(true, d.rxl);
+    if (d.rxl) return receptionner(false, d.rxl);
     if (d.rxundo) return annulerReception(d.rxundo);
     if (d.rxab) return abandonnerReste(+d.rxab);
     if (d.rxouv && S.fiche) { (S.fiche.rxOuv = S.fiche.rxOuv || {})[d.rxouv] = 1; render(); var ix = document.querySelector('[data-rxq="' + d.rxouv + '"]'); if (ix) { ix.focus(); ix.select(); } return; }
@@ -9438,8 +9456,8 @@
     else if (t.id === 'caq') { S.fiche.ajout.q = t.value; render(); var ca = document.getElementById('caq'); if (ca) { ca.focus(); ca.setSelectionRange(ca.value.length, ca.value.length); } }
     else if (t.id === 'ncq') { S.nc.q = t.value; render(); }
     else if (t.dataset && t.dataset.ncl != null) { S.nc.l[+t.dataset.ncl][t.dataset.nck] = t.value; }
-    else if (t.dataset && t.dataset.rxq) { (S.fiche.rx[t.dataset.rxq] = S.fiche.rx[t.dataset.rxq] || {}).q = t.value; }
-    else if (t.dataset && t.dataset.rxg) { (S.fiche.rx[t.dataset.rxg] = S.fiche.rx[t.dataset.rxg] || {}).g = t.value; }
+    else if (t.dataset && t.dataset.rxq) { (S.fiche.rx[t.dataset.rxq] = S.fiche.rx[t.dataset.rxq] || {}).q = t.value; rxMaj(t.dataset.rxq); }
+    else if (t.dataset && t.dataset.rxg) { (S.fiche.rx[t.dataset.rxg] = S.fiche.rx[t.dataset.rxg] || {}).g = t.value; rxMaj(t.dataset.rxg); }
     else if (t.dataset && t.dataset.afF && S.fiche) { S.fiche.d[t.dataset.afF] = t.type === 'checkbox' ? t.checked : t.value; if (t.type === 'checkbox') render(); }
     else if (t.dataset && t.dataset.foI != null && S.fiche) { S.fiche.foEdit[+t.dataset.foI][t.dataset.foK] = t.value; }
     else if (t.dataset && t.dataset.foF && S.fiche) { S.fiche.d[t.dataset.foF] = t.value; }

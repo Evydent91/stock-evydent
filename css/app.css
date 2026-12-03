@@ -3709,3 +3709,8 @@ body.kt-tel-on .toast{bottom:calc(var(--nav,64px) + 20px)}
 .rx-hd .fx-h{margin:0}
 .btn.rx-tout{background:var(--gold);color:var(--navy);display:inline-flex;align-items:center;gap:8px}
 .btn.rx-tout:hover{background:var(--gold2)}
+.rx-l .btn.rx-tout{min-width:168px;justify-content:center}
+.btn.rx-tout.rx-part{background:var(--navy);color:#fff}
+.btn.rx-tout.rx-part:hover{background:var(--navy2)}
+.btn.rx-tout:disabled{background:var(--soft);color:var(--mute);cursor:default}
+@media (max-width:600px){.rx-l{width:100%}.rx-l .btn.rx-tout{flex:1 1 100%}}
