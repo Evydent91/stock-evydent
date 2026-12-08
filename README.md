@@ -39,6 +39,8 @@ Tant que ce n'est pas fait, le site marche : la page Wi-Fi du centre affiche un 
 
 Dernière migration notée comme appliquée sur la prod : 027 (027_referent_profil.sql, version 2.4.1, 15/11/2026) — avant : passage-prod-007-026.sql (14/11/2026).
 
+**`038_direction.sql`** (Evydent Direction, site séparé `/direction`) — passée sur Evydent-Dev le 8 décembre 2026 (accès « direction » donné au compte de la responsable), **pas sur la prod**. Crée les tables `direction_acces`, `direction_praticiens`, `direction_dossiers`, `direction_comptes_rendus`, `direction_parametres` (lisibles et modifiables seulement par les comptes de `direction_acces`). Sur la prod, après la migration : donner l'accès « direction » à la responsable (requête en tête du fichier 038) ; les autres accès se donnent dans le site (Réglages › Accès).
+
 ## Fonctions Supabase (Edge Functions)
 
 | Fonction | Rôle | Dev | Prod |
@@ -64,5 +66,12 @@ Site à part, même look et même base qu'Evydent : `compta/index.html` + `compt
 3. **DÉMARRAGE** (connexion, menu, barre du bas, rendu du site séparé) → à supprimer à l'intégration.
 
 Bibliothèques chargées à la demande (versions figées) : pdf.js 4.10.38 (lit les scans JBIG2), Tesseract.js 5.1.1 (lecture des pages dans le navigateur, pour découper les PDF), JSZip (`js/vendor`).
+
+## Evydent Direction (`direction/`)
+
+Site à part, même look, mêmes comptes et même base qu'Evydent : contrôle des plans de traitement et de la facturation
+des dentistes (réservé à la responsable et au dentiste référent). Construit pour devenir un outil séparé (nouveau dépôt,
+nouveau site Netlify) sans rien réécrire ni déplacer de données : voir [direction/LISEZMOI.md](direction/LISEZMOI.md).
+Evydent affiche seulement une tuile « Evydent Direction » sur l'accueil aux comptes autorisés (`tuileDirection` dans `js/app.js`).
 
 Idées et évolutions envisagées : voir [IDEES.md](IDEES.md).

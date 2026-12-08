@@ -32,6 +32,14 @@ Légende : 🟢 prête à faire · 🟡 à préciser avec Gwen · ⚪ à l’ét
 - ⚪ **Statistiques de consommation** par article et par cabinet (mois par mois), pour ajuster les seuils.
 - ⚪ **Rappel automatique de sauvegarde** par email ou notification, en plus du bandeau sur l'accueil.
 
+## Evydent Direction (contrôle des dentistes)
+- 🧪 **Evydent Direction** — en test sur le site de test (2.4.17) : saisie des contrôles, compte rendu et mail, suivi des praticiens. Migration 038 à passer sur la prod à la validation.
+- 🟡 **Compte du Dr Djian** : à créer dans Evydent (Réglages › Équipe), avec un rôle d'équipe sans aucun droit sur le stock, puis accès « Praticien » dans Direction › Réglages.
+- 🟡 **Code supplémentaire** à l'ouverture (comme la comptabilité), si l'on veut protéger davantage les données patients.
+- ⚪ **Date de naissance depuis Doctolib** : la liste de l'agenda ne la donne pas ; à compléter à la main ou par Claude depuis la fiche patient.
+- ⚪ **Reprise du tableau Claude Sheets** des premiers contrôles (Dr Maarek, 08/12/2026) dans la base réelle au lancement.
+- ⚪ **Outil séparé** (nouveau dépôt + site Netlify « Evydent Direction ») : marche à suivre dans direction/LISEZMOI.md.
+
 ## Notes techniques (pour Claude)
 - Fonction Supabase `equipe` : la créer directement sous le nom `equipe` (renommer une fonction ne change pas son adresse), et désactiver « Verify JWT ».
 - Toute évolution de la base = nouvelle migration numérotée (007, 008…), appliquée sur Dev puis sur Prod avant la fusion dev → main.

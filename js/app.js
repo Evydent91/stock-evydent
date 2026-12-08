@@ -277,10 +277,18 @@
       S.recents = x[7];
       S.rang = {}; (x[9] || []).forEach(function (r) { var o = S.rang[r.article_id] = S.rang[r.article_id] || { t: 0, c: {} }; o.t += +r.total; o.c[r.cabinet] = +r.total; });
       S.afPrix = {}; (x[8] || []).forEach(function (p) { (S.afPrix[p.article_id] = S.afPrix[p.article_id] || []).push(p); });
-      S.loading = false; render(); chargerScan();
+      S.loading = false; render(); chargerScan(); chargerDirection();
       if (gestion()) chargerPlan(); else chargerMesConges();
       if (S.tab === 'histo') chargerHisto();
     }).catch(function (e) { S.loading = false; toast(msgErr(e)); render(); });
+  }
+  // Evydent Direction (site séparé /direction, migration 038) : la tuile n'apparaît qu'aux comptes autorisés
+  function chargerDirection() {
+    if (S.drAcces !== undefined) return; S.drAcces = false;
+    sb.rpc('direction_etat').then(function (r) { S.drAcces = !r.error && !!(r.data && r.data.acces); if (S.drAcces) render(); }, function () {});
+  }
+  function tuileDirection() {
+    return S.drAcces ? '<button class="h-tuile" data-act="direction"><span class="ti">' + ico('graph', 34) + '</span><span class="tt"><b>Evydent Direction</b><span>Contrôle des plans de traitement et de la facturation</span></span><span class="tc">' + ico('suiv', 22, 2.4) + '</span></button>' : '';
   }
   function chargerHisto() {
     var q = sb.from('mouvements').select('*').order('cree_le', { ascending: false }).limit(150);
@@ -1328,7 +1336,7 @@
       + (telephone() ? '<button class="h-tuile cg" data-tab="mconges"><span class="ti">' + ico('valise', 34) + '</span><span class="tt"><b>Mes congés</b><span>Demander, suivre mes demandes, mon solde</span></span>'
         : '<button class="h-tuile cg" data-tab="pconges"><span class="ti">' + ico('valise', 34) + '</span><span class="tt"><b>Congés</b><span' + (ca ? ' class="h-av-t"' : '') + '>' + (ca ? ca + ' ' + pl(ca, 'demande') + ' à valider' : 'Demandes, absences du mois, soldes') + '</span></span>')
         + '<span class="tc">' + ico('suiv', 22, 2.4) + '</span></button>'
-      + (telephone() ? '' : tuileOccup()) + tuileInstr() + '</div>'
+      + (telephone() ? '' : tuileOccup()) + tuileInstr() + tuileDirection() + '</div>'
       + ((S.oublis || []).length ? '<button class="h-alerte" data-tab="pointage">' + ico('attente', 22) + '<span><b>' + S.oublis.length + ' ' + pl(S.oublis.length, 'oubli') + ' de pointage</b> ' + pl(S.oublis.length, 'signalé') + ' à valider</span>' + ico('suiv', 20, 2.2) + '</button>' : '')
       + (ca ? '<button class="h-alerte" data-tab="pconges">' + ico('attente', 22) + '<span><b>' + ca + ' ' + pl(ca, 'demande') + ' de congés</b> à traiter</span>' + ico('suiv', 20, 2.4) + '</button>' : '')
       + (function () { var a = foAlerteHub(); return a ? '<button class="h-alerte" data-tab="pform">' + ico('diplome', 22) + '<span><b>' + a.t + '</b> ' + a.s + '</span>' + ico('suiv', 20, 2.4) + '</button>' : ''; })()
@@ -1373,7 +1381,8 @@
       { at: 'data-tab="planning"', ic: 'calendrier', te: 'pl', t: 'Planning', s: 'Qui travaille, avec quel dentiste' },
       { at: 'data-tab="pointage"', ic: 'qr', te: 'pt', t: 'Pointage', s: sousPointage() },
       { at: 'data-tab="occup"', ic: 'fauteuil', te: 'oc', t: 'Occupation des cabinets', s: sousOccup() },
-      { at: 'data-tab="instr"', ic: 'rotatif', te: 'eq', t: 'Instruments rotatifs', s: ins.s, sw: ins.w ? 'warn' : '' }
+      { at: 'data-tab="instr"', ic: 'rotatif', te: 'eq', t: 'Instruments rotatifs', s: ins.s, sw: ins.w ? 'warn' : '' },
+      S.drAcces ? { at: 'data-act="direction"', ic: 'graph', te: 'pl', t: 'Evydent Direction', s: 'Contrôle des dentistes' } : null
     ]);
     return h + '</div>';
   }
@@ -9226,6 +9235,7 @@
     if (d.tab) { if (d.tab === 'pointage' && S.tab !== 'pointage') { S.ptg = S.ptg || { rows: {} }; S.ptg.mode = 'semaine'; S.ptg.jour = dIso(new Date()); if (S.ptg.bord) S.ptg.bord.sel = null; }   // le pointage s'ouvre toujours sur la semaine en cours
     if (d.tab === 'ppostes') S.postesEd = null; if (d.tab === 'ptypes') S.typesEd = null; if (d.tab === 'proles') S.rolesEd = null; if (d.tab === 'pprofils' || d.tab === 'ptypes' || d.tab === 'proles' || d.tab === 'pvisible') S.profEd = null; S.menu = false; S.fiche = null; S.retours = []; S.gq = ''; if (d.tab === 'sortie') S.sortie.ok = null; S.tab = d.tab === 'articles' && gestion() ? 'stock' : d.tab; S.tabChoisi = true; if (d.tab === 'histo') chargerHisto(); if (d.tab === 'ecarts') chargerEcarts(); render(); window.scrollTo(0, 0); return; }
     if (d.act === 'pleinecran') { pleinEcran(!document.fullscreenElement); return; }
+    if (d.act === 'direction') { location.href = 'direction/'; return; }
     if (d.act === 'out') { demander('Changer de personne ?', 'La personne suivante devra se connecter avec son identifiant et son code.', 'Changer de personne').then(function (ok) { if (ok) deconnexion(); }); return; }
     if (d.act === 'maj') return mettreAJour();
     if (d.ecp) { S.ecarts = S.ecarts || {}; S.ecarts.p = d.ecp; chargerEcarts(); render(); return; }
