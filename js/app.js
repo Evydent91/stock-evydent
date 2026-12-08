@@ -175,7 +175,7 @@
   }
   // À chaque changement de personne : on repart de zéro (cabinet par défaut, panier, inventaire, écrans ouverts)
   function oublierPersonne() {
-    S.session = null; S.me = null; S.tab = 'maison'; S.tabChoisi = false; S.fiche = null; S.eqEdit = null; S.eqNew = null; S.cmBusy = false; S.histTous = false; S.histo = []; S.menu = false; S.tour = null; S.pl = null; S.plImp = null; S.pf = null; S.df = null; S.equipe = null; S.dentistes = null; S.conges = null; S.mesConges = null; S.moiEq = null; S.dm = null; S.rgEdit = null; S.cAjout = null; S.monPtVu = false; S.monPt = null;
+    S.session = null; S.me = null; S.tab = 'maison'; S.tabChoisi = false; S.fiche = null; S.eqEdit = null; S.eqNew = null; S.cmBusy = false; S.histTous = false; S.histo = []; S.menu = false; S.tour = null; S.pl = null; S.plImp = null; S.pf = null; S.df = null; S.equipe = null; S.dentistes = null; S.conges = null; S.mesConges = null; S.moiEq = null; S.dm = null; S.rgEdit = null; S.cAjout = null; S.monPtVu = false; S.monPt = null; S.drAcces = undefined;
     S.sortie = { cab: null, q: '', panier: {}, msg: null, busy: false };
     S.ret = { cab: null, q: '', panier: {}, msg: null, busy: false };
     S.inv = { emp: null, d: {}, q: '', tous: false, recap: false, motifs: {}, busy: false, msg: null, max: 80 };
