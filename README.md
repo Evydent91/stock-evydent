@@ -37,9 +37,9 @@ appliqués dans l'éditeur SQL de Supabase : d'abord sur Evydent-Dev, puis sur E
 
 Tant que ce n'est pas fait, le site marche : la page Wi-Fi du centre affiche un message d'attente et « Occupation des cabinets » déduit le cabinet de celui de l'assistante.
 
-Dernière migration notée comme appliquée sur la prod : 027 (027_referent_profil.sql, version 2.4.1, 15/11/2026) — avant : passage-prod-007-026.sql (14/11/2026).
+Dernière migration notée comme appliquée sur la prod : 038 (038_direction.sql, version 2.4.17, 08/12/2026). Avant : 037 (03/12/2026) ; 036 toujours pas passée. Plus ancien : 027 (027_referent_profil.sql, version 2.4.1, 15/11/2026) — avant : passage-prod-007-026.sql (14/11/2026).
 
-**`038_direction.sql`** (Evydent Direction, site séparé `/direction`) — passée sur Evydent-Dev le 8 décembre 2026 (accès « direction » donné au compte de la responsable), **pas sur la prod**. Crée les tables `direction_acces`, `direction_praticiens`, `direction_dossiers`, `direction_comptes_rendus`, `direction_parametres` (lisibles et modifiables seulement par les comptes de `direction_acces`). Sur la prod, après la migration : donner l'accès « direction » à la responsable (requête en tête du fichier 038) ; les autres accès se donnent dans le site (Réglages › Accès).
+**`038_direction.sql`** (Evydent Direction, site séparé `/direction`) — passée sur Evydent-Dev et sur Evydent-Prod le 8 décembre 2026 (version 2.4.17 ; accès « direction » donné au compte de la responsable sur les deux bases ; sur la prod, les 12 dossiers du Dr Maarek du 07/12/2026 repris du tableau de contrôle, source « tableau »). Crée les tables `direction_acces`, `direction_praticiens`, `direction_dossiers`, `direction_comptes_rendus`, `direction_parametres` (lisibles et modifiables seulement par les comptes de `direction_acces`). Sur la prod, après la migration : donner l'accès « direction » à la responsable (requête en tête du fichier 038) ; les autres accès se donnent dans le site (Réglages › Accès).
 
 ## Fonctions Supabase (Edge Functions)
 

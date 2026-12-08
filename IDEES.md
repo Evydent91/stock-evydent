@@ -33,11 +33,12 @@ Légende : 🟢 prête à faire · 🟡 à préciser avec Gwen · ⚪ à l’ét
 - ⚪ **Rappel automatique de sauvegarde** par email ou notification, en plus du bandeau sur l'accueil.
 
 ## Evydent Direction (contrôle des dentistes)
-- 🧪 **Evydent Direction** — en test sur le site de test (2.4.17) : saisie des contrôles, compte rendu et mail, suivi des praticiens. Migration 038 à passer sur la prod à la validation.
+- ✅ **Evydent Direction** — en ligne depuis la 2.4.17 (8 décembre 2026) : saisie des contrôles, compte rendu et mail, suivi des praticiens. Migration 038 passée sur les deux bases.
 - 🟡 **Compte du Dr Djian** : à créer dans Evydent (Réglages › Équipe), avec un rôle d'équipe sans aucun droit sur le stock, puis accès « Praticien » dans Direction › Réglages.
 - 🟡 **Code supplémentaire** à l'ouverture (comme la comptabilité), si l'on veut protéger davantage les données patients.
 - ⚪ **Date de naissance depuis Doctolib** : la liste de l'agenda ne la donne pas ; à compléter à la main ou par Claude depuis la fiche patient.
-- ⚪ **Reprise du tableau Claude Sheets** des premiers contrôles (Dr Maarek, 08/12/2026) dans la base réelle au lancement.
+- ✅ **Reprise du tableau** des premiers contrôles (Dr Maarek, visites du 07/12/2026) faite dans la base réelle.
+- 🟡 **Nom du Dr Bruno** : « VELOSO Bruno » dans Doctolib, « Dr Bruno Santos » dans Direction : à confirmer avec Sandy.
 - ⚪ **Outil séparé** (nouveau dépôt + site Netlify « Evydent Direction ») : marche à suivre dans direction/LISEZMOI.md.
 
 ## Notes techniques (pour Claude)
