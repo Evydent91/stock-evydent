@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var C = window.CONFIG, sb = window.supabase.createClient(C.url, C.key);
-  var DR_VERSION = '1.0.0';
+  var DR_VERSION = '1.0.1';
   var S = { session: null, me: null, tab: 'drsaisie', dr: null, lid: null, err: '', lbusy: false };
 
   // =====================================================================
@@ -432,7 +432,7 @@
     var res = [];
     for (var i = 0; i < lignes.length; i++) {
       var l = lignes[i]; if (/[()]/.test(l) || /^Absence\b/i.test(l)) continue;
-      var m = l.match(/^(?:\d{1,2}[:h]\d{2}\s+)?(?:(?:M\.|Mme|Mlle|Mr\.?|Monsieur|Madame)\s+)?((?:[A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ'’\-]+\s+)+)([A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'’\-]+(?:\s+[A-ZÀ-ÖØ-Þ]?[a-zà-öø-ÿ'’\-]+)*)\s*@?$/);
+      var m = l.match(/^(?:\d{1,2}[:h]\d{2}\s+)?(?:(?:M\.|Mme|Mlle|Mr\.?|Monsieur|Madame)\s+)?((?:[A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ'’\-]+\s+)+)([A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]+(?:[-'’ ]+[A-ZÀ-ÖØ-Þa-zà-öø-ÿ][a-zà-öø-ÿ]*)*)\s*@?$/);
       if (!m) continue;
       var nom = m[1].trim(), pre = m[2].trim(); if (dr3(nom).length < 2) continue;
       var motif = null;
@@ -449,11 +449,17 @@
     var D = drEt(); if (!(await drQuitterForm())) return;
     var lu = null;
     var pr = fenetre({ titre: 'Coller la liste Doctolib', large: true,
-      texte: 'Dans Doctolib : agenda de ' + drNomPrat(D.sPrat) + ', jour du ' + drD(D.sJour) + ', vue « Liste ». Sélectionnez toute la page (Ctrl + A), copiez (Ctrl + C), puis collez ci-dessous (Ctrl + V).\n\nSeules les 3 premières lettres du nom et du prénom et le motif sont gardés ; le reste n’est pas enregistré.',
-      html: '<textarea id="drdoc" class="dr-coll" rows="8" aria-label="Liste copiée dans Doctolib" placeholder="Collez ici…"></textarea><p id="drdocn" class="mu" style="margin:8px 0 0">Aucun patient reconnu pour l’instant.</p>',
+      texte: 'Dans Doctolib :\n• ouvrez l’agenda de ' + drNomPrat(D.sPrat) + ' au ' + drD(D.sJour) + ', en vue « Liste » (bouton en haut à droite) ;\n• cliquez dans un espace vide de la liste (surtout pas dans la case « Rechercher ») ;\n• Ctrl + A (tout sélectionner), puis Ctrl + C (copier) ;\n• revenez ici : cliquez dans le cadre puis Ctrl + V, ou bouton « Coller ».\n\nSeules les 3 premières lettres du nom et du prénom et le motif sont gardés ; le reste n’est pas enregistré.',
+      html: '<textarea id="drdoc" class="dr-coll" rows="8" aria-label="Liste copiée dans Doctolib" placeholder="Cliquez ici puis Ctrl + V…"></textarea><div class="row" style="margin-top:8px"><p id="drdocn" class="mu grow" style="margin:0">Aucun patient reconnu pour l’instant.</p><button type="button" class="btn l sm" id="drpp" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">' + ico('drcoller', 18, 2.2) + ' Coller</button></div>',
       ok: 'Ajouter les dossiers', lire: function (bg) { lu = drLireDoctolib(bg.querySelector('#drdoc').value); if (!lu.length) { bg.querySelector('#drdoc').focus(); return false; } return lu; } });
-    var ta = $('drdoc');
-    if (ta) { ta.focus(); ta.addEventListener('input', function () { var n = drLireDoctolib(ta.value), o = $('drdocn'); if (o) o.textContent = n.length ? n.length + ' ' + pl(n.length, 'patient') + ' ' + pl(n.length, 'reconnu') + ' : ' + n.map(function (x) { return x.nom3 + ' ' + (x.prenom3 || ''); }).join(', ') : 'Aucun patient reconnu pour l’instant.'; }); }
+    var ta = $('drdoc'), bp = $('drpp');
+    var compter = function () { var n = drLireDoctolib(ta.value), o = $('drdocn'); if (o) o.textContent = n.length ? n.length + ' ' + pl(n.length, 'patient') + ' ' + pl(n.length, 'reconnu') + ' : ' + n.map(function (x) { return x.nom3 + ' ' + (x.prenom3 || ''); }).join(', ') : ta.value.trim() ? 'Aucun patient reconnu : vérifiez que l’agenda est en vue « Liste » et que tout a été copié.' : 'Aucun patient reconnu pour l’instant.'; };
+    if (ta) { ta.focus(); ta.addEventListener('input', compter); }
+    if (bp) bp.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!navigator.clipboard || !navigator.clipboard.readText) { toast('Cliquez dans le cadre puis Ctrl + V.'); ta.focus(); return; }
+      navigator.clipboard.readText().then(function (t) { if (!t.trim()) { toast('Le presse-papiers est vide : copiez d’abord la liste dans Doctolib (Ctrl + A puis Ctrl + C).'); return; } ta.value = t; compter(); }, function () { toast('Autorisez le collage, ou cliquez dans le cadre puis Ctrl + V.'); ta.focus(); });
+    });
     var r = await pr;
     if (!r || !lu || !lu.length) return;
     var deja = drListe(D.sPrat, D.sJour).map(function (x) { return x.nom3 + '|' + (x.prenom3 || ''); });
