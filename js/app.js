@@ -1398,7 +1398,7 @@
         { at: 'data-tab="instr"', ic: 'rotatif', te: 'eq', t: 'Instruments rotatifs', s: ins.s, sw: ins.w ? 'warn' : '' },
         { at: 'data-tab="pequipe"', ic: 'equipe', te: 'eq', t: 'L’équipe', s: 'Fiches, absences, semaine type' },
         { at: 'data-tab="pdent"', ic: 'moi', te: 'eq', t: 'Les dentistes', s: 'Jours, cabinet, absences' },
-        { at: 'data-act="rppsexp"', ic: 'telecharger', te: 'eq', t: 'Liste RPPS (Excel)', s: 'Dentistes et assistants avec leur n° RPPS' },
+        { at: 'data-act="rppsexp"', ic: 'telecharger', te: 'eq', t: 'Professionnels de santé Evydent', s: 'Liste Excel avec les n° RPPS' },
         (function () { var a = foAlerteHub(); return { at: 'data-tab="pform"', ic: 'diplome', te: 'pl', t: 'Formations des dentistes', s: a ? a.t : 'Diplômes, échéances, rappels', sw: a ? 'warn' : '' }; })(),
         { at: 'data-tab="reglages"', ic: 'reglage', te: 'ap', t: 'Réglages', s: 'Profils, postes, pointage…' }
       ])
@@ -1576,7 +1576,7 @@
     var h = '<nav class="rgl" aria-label="' + (dent ? 'Les dentistes' : 'L’équipe') + '"><div class="rgl-sw" role="tablist" aria-label="Qui afficher"><button role="tab" data-act="rgeq" aria-selected="' + !dent + '"' + (dent ? '' : ' class="on"') + '>Équipe</button><button role="tab" data-act="rgde" aria-selected="' + dent + '"' + (dent ? ' class="on"' : '') + '>Dentistes</button></div>'
       + '<div class="rgl-t"><b>' + (dent ? 'Les dentistes' : 'L’équipe') + '</b><button class="btn sm" data-rglnew="' + (dent ? 'd' : 'p') + '">+ Ajouter</button></div>'
       + '<input class="in rgl-q" type="search" data-rglq placeholder="Chercher un prénom…" aria-label="Chercher un prénom">'
-      + '<button class="btn l sm" data-act="rppsexp" style="width:100%;justify-content:center;gap:6px;display:inline-flex;align-items:center;margin-top:6px">' + ico('telecharger', 16, 2.2) + 'Liste RPPS (Excel)</button>';
+      + '<button class="btn l sm" data-act="rppsexp" style="width:100%;justify-content:center;gap:6px;display:inline-flex;align-items:center;margin-top:6px;white-space:normal;text-align:center;line-height:1.2">' + ico('telecharger', 16, 2.2) + 'Professionnels de santé Evydent</button>';
     if (dent) {
       var da = S.dentistes.filter(function (d) { return d.actif; }).sort(tri), dn = S.dentistes.filter(function (d) { return !d.actif; }).sort(tri);
       var lfd = feEtat().lf || 'tous';
@@ -1640,7 +1640,7 @@
       { k: 'eq', t: 'Équipe et accès', ic: 'equipe', d: 'Qui voit quoi, qui se connecte', l: [
         railOn() ? null : I('L’équipe', 'data-act="rgeq"', 'pequipe', 'equipe', planPret() ? n + ' ' + pl(n, 'personne') : '', 'fiches semaine type absences contrat'),
         railOn() ? null : I('Les dentistes', 'data-act="rgde"', 'pdent', 'dent', planPret() ? nd + ' ' + pl(nd, 'dentiste') : '', 'jours de présence départs anticipés'),
-        I('Liste RPPS (Excel)', 'data-act="rppsexp"', '', 'telecharger', 'dentistes et assistants', 'rpps numéro export excel liste praticiens'),
+        I('Professionnels de santé Evydent', 'data-act="rppsexp"', '', 'telecharger', 'liste Excel avec les n° RPPS', 'rpps numéro export excel liste praticiens'),
         I('Profils', 'data-tab="pprofils"', 'pprofils', 'carte', profilsListe().filter(function (x) { return !x.retire; }).length + ' profils', 'planning contrat ce que chacun voit référente'),
         I('Comptes de connexion', 'data-tab="equipe"', '', 'cle', 'identifiants, codes', 'rôles cabinet par défaut mot de passe')] },
       { k: 'pl', t: 'Planning', ic: 'calendrier', d: 'Organisation des journées', l: [
@@ -1913,7 +1913,7 @@
     var tri = function (a, b) { return (a.ordre - b.ordre) || a.prenom.localeCompare(b.prenom); };
     var act = S.equipe.filter(function (p) { return p.actif; }).sort(tri), anc = S.equipe.filter(function (p) { return !p.actif; }).sort(tri);
     var nPl = act.filter(function (p) { return typeDe(p.type).planning !== false; }).length, nPt = act.filter(function (p) { return p.pointage; }).length;
-    h += '<div class="eq-top"><span><b>' + act.length + '</b> ' + pl(act.length, 'personne') + ' · ' + nPl + ' au planning · ' + nPt + ' ' + (nPt > 1 ? 'pointent' : 'pointe') + '</span><span class="row" style="gap:8px"><button class="btn l" data-act="rppsexp">Liste RPPS (Excel)</button><button class="btn" data-act="pfnew">+ Ajouter une personne</button></span></div>';
+    h += '<div class="eq-top"><span><b>' + act.length + '</b> ' + pl(act.length, 'personne') + ' · ' + nPl + ' au planning · ' + nPt + ' ' + (nPt > 1 ? 'pointent' : 'pointe') + '</span><span class="row" style="gap:8px"><button class="btn l" data-act="rppsexp">Professionnels de santé Evydent</button><button class="btn" data-act="pfnew">+ Ajouter une personne</button></span></div>';
     h += act.length ? groupesEquipe(act).map(function (g) { return '<section class="eq-g"><h2>' + esc(g.n) + ' <span>' + g.l.length + '</span></h2><div class="eq-liste">' + g.l.map(lignePers).join('') + '</div></section>'; }).join('') : '<p class="a-vide">Personne pour l’instant.</p>';
     if (anc.length) h += '<details class="h-plie"><summary>Anciennes et anciens · ' + anc.length + '</summary><div class="eq-liste">' + anc.map(lignePers).join('') + '</div></details>';
     var lies = {}; S.equipe.forEach(function (p) { if (p.profil_id) lies[p.profil_id] = 1; });
