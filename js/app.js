@@ -1515,6 +1515,7 @@
       for (var i = 0; i < F.dentistes.length; i++) {
         var d = F.dentistes[i], od = { prenom: d.prenom, actif: d.actif, jours: d.jours, note: d.note, ordre: d.ordre, extra: d.extra || [] };
         if (d.present_du || d.present_au) { od.present_du = d.present_du; od.present_au = d.present_au; }
+        if (d.rpps && rppsCol(S.dentistes)) od.rpps = d.rpps;
         var rd = I.dent[d.id] ? await sb.from('dentistes').update(od).eq('id', I.dent[d.id]).select().single() : await sb.from('dentistes').insert(od).select().single();
         if (rd.error) throw rd.error; md[d.id] = rd.data.id;
       }
@@ -1525,6 +1526,7 @@
       var me = {};
       for (var k = 0; k < F.equipe.length; k++) {
         var p = F.equipe[k], op = { prenom: p.prenom, type: p.type, statut: p.statut, contrat_h: p.contrat_h, ecole_jour: p.ecole_jour, actif: p.actif, trame: remapT(p.trame), consigne: p.consigne, regles: p.regles || {}, ordre: p.ordre, offs: p.offs || [], pointage: p.pointage, profil_id: I.lien[p.id] || null };
+        if (p.rpps && rppsCol(S.equipe)) op.rpps = p.rpps;
         var re = I.fiche[p.id] ? await sb.from('equipe').update(op).eq('id', I.fiche[p.id]).select().single() : await sb.from('equipe').insert(op).select().single();
         if (re.error) throw re.error; me[p.id] = re.data.id;
       }
@@ -1968,6 +1970,7 @@
       + resumeProfil(p)
       + (typeDe(p.type).contrat === false ? '' : '<label class="mu">Heures du contrat par semaine<input class="in" inputmode="decimal" data-pff="contrat_h" value="' + esc(fr(p.contrat_h)) + '"></label>')
       + (p.statut === 'apprentie' ? '<label class="mu">Jour d’école par défaut<select class="in" data-pff="ecole_jour"><option value="">—</option>' + [1, 2, 3, 4, 5].map(function (j) { return '<option value="' + j + '"' + (+p.ecole_jour === j ? ' selected' : '') + '>' + JOURS[j] + '</option>'; }).join('') + '</select></label>' : '')
+      + rppsChamp('data-pff', p.rpps, S.equipe)
       + '<label class="row" style="grid-column:1/-1"><input type="checkbox" data-pff="actif"' + (p.actif ? ' checked' : '') + ' style="width:20px;height:20px;flex:none"><span>Fait partie de l’équipe <span class="mu">(décocher pour une ancienne : elle reste dans l’historique)</span></span></label></div>'
       + (R.compte ? '<h3 class="fi-h3">Pointage et compte</h3>' + R.compte() : ''); };
     R.semaine = function () {
@@ -2167,6 +2170,7 @@
     var lg = function (k2, v) { return '<div><span>' + k2 + '</span><b>' + v + '</b></div>'; };
     h += feTuile('Profil, compte et note', feLien('Modifier', 'data-pfong="infos"'), '<div class="fe-pr">'
       + lg('Profil', esc(nomType(p)) + (c ? ' · ' + fh(c) : ''))
+      + (rppsCol(S.equipe) ? lg('N° RPPS', rppsAff(p.rpps)) : '')
       + lg('Compte', prof ? esc(prof.identifiant) + ' · ' + esc(nomRole(prof)) + (prof.actif === false ? ' (désactivé)' : '') : '<span class="mu">pas de compte</span>')
       + (p.statut === 'apprentie' && p.ecole_jour ? lg('École', JOURS[p.ecole_jour].toLowerCase()) : '')
       + lg('Jours off', offs.length ? esc(offs.map(function (o) { return offTxt(o).split(' depuis')[0]; }).join(' ; ')) : '<span class="mu">aucun</span>')
@@ -2519,6 +2523,7 @@
     if (!String(p.prenom || '').trim()) { toast('Le prénom est obligatoire'); return; }
     if (p.statut !== 'apprentie') p.ecole_jour = null;
     var o = { prenom: String(p.prenom).trim(), type: p.type, statut: p.statut, contrat_h: +p.contrat_h || 0, ecole_jour: p.ecole_jour || null, actif: !!p.actif, trame: p.trame || {}, regles: p.regles || {}, consigne: String(p.consigne || '').trim() || null };
+    if (rppsCol(S.equipe) && !rppsOk(o, p.rpps)) return;
     if (pointagePret()) o.pointage = p._ptEssai ? true : !!p.pointage;   // un pointage à l'essai caché à ce compte n'est pas coupé par erreur
     if (F.id === 'new') o.ordre = S.equipe.reduce(function (m, x) { return Math.max(m, x.ordre || 0); }, 0) + 1;
     var vers = F.id !== 'new' && S.trames ? versionsTrame({ id: F.id }) : null, edV = vers && F.ver ? vers.filter(function (x) { return x.depuis === F.ver; })[0] : null;
@@ -2602,6 +2607,7 @@
     R.infos = function () {
       return '<div class="card" style="display:flex;flex-direction:column;gap:12px">'
         + '<label class="mu">Prénom (affiché « Dr … »)<input class="in" data-dff="prenom" value="' + esc(d.prenom) + '"></label>'
+        + rppsChamp('data-dff', d.rpps, S.dentistes)
         + '<div><span class="mu">Jours de présence habituels</span><div class="h-jours">' + [1, 2, 3, 4, 5].map(function (j) { return '<button type="button" class="h-jbtn' + (d.jours && d.jours[j] ? ' on' : '') + '" data-djour="' + j + '" aria-pressed="' + !!(d.jours && d.jours[j]) + '">' + JC[j] + '</button>'; }).join('') + '</div></div>'
         + (occColonne() ? '<label class="mu">Cabinet habituel<select class="in" data-dff="cabinet"><option value="">Non renseigné</option>' + [1, 2, 3, 4, 5, 6, 7, 8].map(function (c) { return '<option value="' + c + '"' + (+d.cabinet === c ? ' selected' : '') + '>Cabinet ' + c + '</option>'; }).join('') + '</select></label>' : '')
         + '<label class="mu">Spécificités et note<textarea class="in" rows="2" data-dff="note" placeholder="Ex. : + 1 mercredi par mois">' + esc(d.note || '') + '</textarea></label>'
@@ -3142,6 +3148,7 @@
     h += feTuile('Infos', feLien('Modifier', 'data-dfong="infos"'), '<div class="fe-pr">'
       + lg('Présence', (d.present_du ? 'depuis le ' + dateCourte(String(d.present_du).slice(0, 10)) : 'sans date de début') + (d.present_au ? ' · jusqu’au ' + dateCourte(String(d.present_au).slice(0, 10)) : ''))
       + lg('Cabinet', cab ? String(cab) : '<span class="mu">non renseigné</span>')
+      + (rppsCol(S.dentistes) ? lg('N° RPPS', rppsAff(d.rpps)) : '')
       + lg('Jours', esc([1, 2, 3, 4, 5].filter(function (j) { return d.jours && d.jours[j]; }).map(function (j) { return JOURS[j].toLowerCase() + (typeof d.jours[j] === 'string' && d.jours[j] ? ' (départ ' + ft(hm(d.jours[j])) + ')' : ''); }).join(', ') || '—'))
       + '</div><label class="fe-note"><span>Spécificités et note <small>(visibles par la gestion)</small></span><textarea class="in" id="fdnote" rows="3" placeholder="Ex. : + 1 mercredi par mois, préfère les chirurgies le matin…">' + esc(d.note || '') + '</textarea></label><button class="btn l sm fe-nb" data-act="fdnote">Enregistrer</button>');
     return h + '</div>';
@@ -3287,6 +3294,7 @@
     var o = { prenom: String(d.prenom).trim().replace(/^Dr\.?\s+/i, ''), jours: d.jours || {}, note: String(d.note || '').trim() || null, actif: !!d.actif };
     if ('present_du' in d || 'present_au' in d) { o.present_du = d.present_du ? String(d.present_du).slice(0, 10) : null; o.present_au = d.present_au ? String(d.present_au).slice(0, 10) : null; if (o.present_du && o.present_au && o.present_au < o.present_du) { toast('La date « jusqu’au » est avant la date d’arrivée'); return; } }
     if (occColonne()) o.cabinet = d.cabinet ? +d.cabinet : null;
+    if (rppsCol(S.dentistes) && !rppsOk(o, d.rpps)) return;
     if (F.id === 'new') o.ordre = S.dentistes.reduce(function (m, x) { return Math.max(m, x.ordre || 0); }, 0) + 1;
     F.busy = true; render();
     (F.id === 'new' ? sb.from('dentistes').insert(o).select().single() : sb.from('dentistes').update(o).eq('id', F.id).select().single()).then(function (r) {
@@ -3395,6 +3403,16 @@
   // ---------- Occupation des cabinets ----------
   // Qui est dans quel cabinet, matin et après-midi : le dentiste (présent d'après ses jours, jours en plus et absences),
   // son cabinet (celui du jour s'il a été changé, sinon son cabinet habituel, sinon celui de son assistante) et ses assistantes au planning.
+  // N° RPPS (mise à jour 039) : 11 chiffres, vide si non renseigné
+  function rppsCol(l) { return (l || []).some(function (x) { return 'rpps' in x; }); }
+  function rppsNet(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+  function rppsAff(v) { var n = rppsNet(v); return n ? esc(n) : '<span class="mu">non renseigné</span>'; }
+  function rppsChamp(attr, v, liste) {
+    if (!rppsCol(liste)) return '<p class="mu" style="margin:0;font-size:13.5px">N° RPPS : demande la mise à jour <b>039</b> de la base (<code>039_rpps.sql</code>).</p>';
+    return '<label class="mu">N° RPPS<input class="in" ' + attr + '="rpps" inputmode="numeric" autocomplete="off" maxlength="14" value="' + esc(rppsNet(v)) + '" placeholder="11 chiffres"></label>';
+  }
+  // Renvoie false (et prévient) si le numéro saisi n'a pas 11 chiffres
+  function rppsOk(o, v) { var n = rppsNet(v); if (n && n.length !== 11) { toast('Le n° RPPS doit compter 11 chiffres (' + n.length + ' saisi' + (n.length > 1 ? 's' : '') + ')'); return false; } o.rpps = n || null; return true; }
   function occColonne() { return (S.dentistes || []).some(function (d) { return 'cabinet' in d; }); }
   function occCabAssist(p) { var pr = p && p.profil_id && (S.profils || []).filter(function (x) { return x.id === p.profil_id; })[0]; return pr && pr.cabinet ? +pr.cabinet : null; }
   function occOuvre(iso, sens) { var n = 0; while ((jourSem(iso) < 1 || jourSem(iso) > 5) && n++ < 7) iso = addJ(iso, sens < 0 ? -1 : 1); return iso; }

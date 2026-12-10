@@ -1,7 +1,10 @@
 // Journal des versions (affiché dans Plus, pour la référente et la responsable).
 // Types : Majeure (changement profond), Mineure (nouvelle fonction), Correctif (réparation).
 // c = changements visibles ; x = opérations sur les données (pour la responsable).
-window.JOURNAL = [{v:"2.4.18",t:"Correctif",n:"Tuile Evydent Direction après un changement de personne",d:"8 décembre 2026",
+window.JOURNAL = [{v:"2.4.19",t:"Mineure",n:"N° RPPS des dentistes et de l’équipe",d:"10 décembre 2026",
+c:["Fiche d’un dentiste, onglet « Infos » : nouvelle case « N° RPPS » (11 chiffres). Le numéro s’affiche aussi dans la tuile « Infos » de l’aperçu.","Fiche d’une personne de l’équipe, onglet « Profil et compte » : même case « N° RPPS », à remplir pour les assistantes et assistants dentaires (laisser vide si non concerné). Le numéro s’affiche dans la tuile « Profil, compte et note » de l’aperçu.","Les espaces saisis sont retirés ; un numéro qui n’a pas 11 chiffres est refusé à l’enregistrement."],
+x:["Mise à jour 039 de la base (039_rpps.sql) : colonne rpps sur les tables dentistes et equipe. Sans elle, la case affiche un message d’attente et le reste de la fiche s’enregistre normalement."]},
+{v:"2.4.18",t:"Correctif",n:"Tuile Evydent Direction après un changement de personne",d:"8 décembre 2026",
 c:["Sur un poste partagé, après « Changer de personne », la tuile « Evydent Direction » de l’accueil restait celle de la personne précédente (absente pour le Dr Djian si une autre personne s’était connectée avant lui). Elle est maintenant recalculée pour chaque personne qui se connecte."]},
 {v:"2.4.17",t:"Mineure",n:"Evydent Direction : contrôle des plans de traitement et de la facturation des dentistes",d:"8 décembre 2026",
 c:["Nouveau site « Evydent Direction » à l’adresse /direction (evystock.netlify.app/direction ; sur le site de test : evydent91.github.io/stock-evydent/direction). Même couleurs et même connexion qu’Evydent, mais réservé aux comptes autorisés (la responsable et le dentiste référent). Une tuile « Evydent Direction » apparaît sur l’accueil pour ces comptes seulement. Tout le module est rangé à part (dossier direction/ et tables direction_*), pour en faire plus tard un outil séparé sans rien refaire.",
