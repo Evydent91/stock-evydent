@@ -3424,8 +3424,8 @@
     var ds = (S.dentistes || []).filter(function (d) { return d.actif; }).sort(tri);
     var eq = (S.equipe || []).filter(function (p) { return p.actif && !p._ptEssai && (aDent(p.type) || rppsNet(p.rpps)); }).sort(tri);
     var H = { gras: true, fond: '2B3E4C', coul: 'FFFFFF', bord: 'fin', ali: 'left' }, B = { bord: 'fin', ali: 'left' }, W = { bord: 'fin', ali: 'left', fond: 'FDF0E6' };
-    var o = { nom: 'RPPS', cases: [], fusions: ['A1:D1', 'A2:D2'], larg: [18, 26, 24, 18], haut: { 0: 26 } }, put = function (r, c, v, st) { o.cases.push({ r: r, c: c, v: v, st: st }); };
-    put(0, 0, 'PRATICIENS ET ASSISTANTS · N° RPPS', { gras: true, taille: 14, ali: 'left' });
+    var o = { nom: 'Professionnels de santé', cases: [], fusions: ['A1:D1', 'A2:D2'], larg: [18, 26, 24, 18], haut: { 0: 26 } }, put = function (r, c, v, st) { o.cases.push({ r: r, c: c, v: v, st: st }); };
+    put(0, 0, 'PROFESSIONNELS DE SANTÉ EVYDENT', { gras: true, taille: 14, ali: 'left' });
     put(1, 0, 'Evydent – Espace dentaire Val d’Yerres · liste au ' + new Date().toLocaleDateString('fr-FR') + (C.env === 'dev' ? ' · SITE DE TEST' : ''), { ali: 'left' });
     ['Catégorie', 'Nom', 'Fonction', 'N° RPPS'].forEach(function (t, c) { put(3, c, t, H); });
     var r = 4, manque = 0;
@@ -3433,7 +3433,7 @@
     ds.forEach(function (d) { ligne('Praticien', 'Dr ' + d.prenom, 'Chirurgien-dentiste', d.rpps); });
     eq.forEach(function (p) { ligne('Équipe', p.prenom, aDent(p.type) ? (p.statut === 'apprentie' ? 'Assistant(e) dentaire apprenti(e)' : nomType(p) === 'Intérimaire' ? 'Assistant(e) dentaire intérimaire' : 'Assistant(e) dentaire') : nomType(p), p.rpps); });
     r++; put(r, 0, ds.length + ' ' + pl(ds.length, 'praticien') + ' · ' + eq.length + ' ' + pl(eq.length, 'personne') + ' de l’équipe' + (manque ? ' · ' + manque + ' RPPS à renseigner' : ' · tous les RPPS sont renseignés'), { ali: 'left' }); o.fusions.push('A' + (r + 1) + ':D' + (r + 1));
-    XLSX_EVY.creerMiseEnForme([o]).then(function (blob) { telecharger(blob, nomFichier('liste-rpps')); toast('✔ Liste RPPS téléchargée'); }).catch(function (e) { toast(msgErr(e)); });
+    XLSX_EVY.creerMiseEnForme([o]).then(function (blob) { telecharger(blob, nomFichier('Professionnels de santé Evydent')); toast('✔ Liste RPPS téléchargée'); }).catch(function (e) { toast(msgErr(e)); });
   }
   function occColonne() { return (S.dentistes || []).some(function (d) { return 'cabinet' in d; }); }
   function occCabAssist(p) { var pr = p && p.profil_id && (S.profils || []).filter(function (x) { return x.id === p.profil_id; })[0]; return pr && pr.cabinet ? +pr.cabinet : null; }
