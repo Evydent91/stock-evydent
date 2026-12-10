@@ -1,7 +1,9 @@
 // Journal des versions (affiché dans Plus, pour la référente et la responsable).
 // Types : Majeure (changement profond), Mineure (nouvelle fonction), Correctif (réparation).
 // c = changements visibles ; x = opérations sur les données (pour la responsable).
-window.JOURNAL = [{v:"2.4.19",t:"Mineure",n:"N° RPPS des dentistes et de l’équipe, liste Excel",d:"10 décembre 2026",
+window.JOURNAL = [{v:"2.4.20",t:"Correctif",n:"Liste Professionnels de santé Evydent : une personne manquait",d:"10 décembre 2026",
+c:["Une personne qui pointe « à l’essai » n’apparaissait pas dans la liste Excel « Professionnels de santé Evydent ». Elle y figure maintenant, avec son n° RPPS."]},
+{v:"2.4.19",t:"Mineure",n:"N° RPPS des dentistes et de l’équipe, liste Excel",d:"10 décembre 2026",
 c:["Fiche d’un dentiste, onglet « Infos » : nouvelle case « N° RPPS » (11 chiffres). Le numéro s’affiche aussi dans la tuile « Infos » de l’aperçu.","Fiche d’une personne de l’équipe, onglet « Profil et compte » : même case « N° RPPS », à remplir pour les assistantes et assistants dentaires (laisser vide si non concerné). Le numéro s’affiche dans la tuile « Profil, compte et note » de l’aperçu.","Les espaces saisis sont retirés ; un numéro qui n’a pas 11 chiffres est refusé à l’enregistrement.","Nouveau bouton « Professionnels de santé Evydent » (sur ordinateur : dans la liste de gauche Équipe / Dentistes, sous « Chercher un prénom », et dans Réglages › Équipe et accès ; sur téléphone : dans Plus) : un fichier Excel « Professionnels de santé Evydent » avec les dentistes et les assistantes et assistants dentaires (et toute autre personne dont le RPPS est renseigné), leur fonction et leur n° RPPS ; les numéros manquants sont surlignés « à renseigner »."],
 x:["Mise à jour 039 de la base (039_rpps.sql) : colonne rpps sur les tables dentistes et equipe. Sans elle, la case affiche un message d’attente et le reste de la fiche s’enregistre normalement."]},
 {v:"2.4.18",t:"Correctif",n:"Tuile Evydent Direction après un changement de personne",d:"8 décembre 2026",

@@ -3422,7 +3422,7 @@
     if (!rppsCol(S.dentistes) && !rppsCol(S.equipe)) { toast('La liste RPPS demande la mise à jour 039 de la base'); return; }
     var tri = function (a, b) { return (a.ordre - b.ordre) || String(a.prenom).localeCompare(String(b.prenom)); };
     var ds = (S.dentistes || []).filter(function (d) { return d.actif; }).sort(tri);
-    var eq = (S.equipe || []).filter(function (p) { return p.actif && !p._ptEssai && (aDent(p.type) || rppsNet(p.rpps)); }).sort(tri);
+    var eq = (S.equipe || []).filter(function (p) { return p.actif && (aDent(p.type) || rppsNet(p.rpps)); }).sort(tri);
     var H = { gras: true, fond: '2B3E4C', coul: 'FFFFFF', bord: 'fin', ali: 'left' }, B = { bord: 'fin', ali: 'left' }, W = { bord: 'fin', ali: 'left', fond: 'FDF0E6' };
     var o = { nom: 'Professionnels de santé', cases: [], fusions: ['A1:D1', 'A2:D2'], larg: [18, 26, 24, 18], haut: { 0: 26 } }, put = function (r, c, v, st) { o.cases.push({ r: r, c: c, v: v, st: st }); };
     put(0, 0, 'PROFESSIONNELS DE SANTÉ EVYDENT', { gras: true, taille: 14, ali: 'left' });
