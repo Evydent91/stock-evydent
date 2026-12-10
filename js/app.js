@@ -1575,7 +1575,8 @@
     var li = function (attr, id, ini, cl, nom, sous, nb, ff) { var on = String(id) === cur; return '<button class="rgl-l' + (on ? ' on' : '') + '" ' + attr + '="' + id + '"' + (on ? ' aria-current="true"' : '') + ' data-rgln="' + esc(norm(nom)) + '"' + (ff === false ? ' data-ff="0" hidden' : '') + '><span class="a-av ' + cl + '">' + ini + '</span><span><b>' + nom + '</b>' + (sous ? '<small>' + sous + '</small>' : '') + '</span>' + (nb ? '<em class="rgl-b" title="' + nb + ' à traiter">' + nb + '</em>' : '') + '</button>'; };
     var h = '<nav class="rgl" aria-label="' + (dent ? 'Les dentistes' : 'L’équipe') + '"><div class="rgl-sw" role="tablist" aria-label="Qui afficher"><button role="tab" data-act="rgeq" aria-selected="' + !dent + '"' + (dent ? '' : ' class="on"') + '>Équipe</button><button role="tab" data-act="rgde" aria-selected="' + dent + '"' + (dent ? ' class="on"' : '') + '>Dentistes</button></div>'
       + '<div class="rgl-t"><b>' + (dent ? 'Les dentistes' : 'L’équipe') + '</b><button class="btn sm" data-rglnew="' + (dent ? 'd' : 'p') + '">+ Ajouter</button></div>'
-      + '<input class="in rgl-q" type="search" data-rglq placeholder="Chercher un prénom…" aria-label="Chercher un prénom">';
+      + '<input class="in rgl-q" type="search" data-rglq placeholder="Chercher un prénom…" aria-label="Chercher un prénom">'
+      + '<button class="btn l sm" data-act="rppsexp" style="width:100%;justify-content:center;gap:6px;display:inline-flex;align-items:center;margin-top:6px">' + ico('telecharger', 16, 2.2) + 'Liste RPPS (Excel)</button>';
     if (dent) {
       var da = S.dentistes.filter(function (d) { return d.actif; }).sort(tri), dn = S.dentistes.filter(function (d) { return !d.actif; }).sort(tri);
       var lfd = feEtat().lf || 'tous';
