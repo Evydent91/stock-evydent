@@ -1,7 +1,11 @@
 // Journal des versions (affiché dans Plus, pour la référente et la responsable).
 // Types : Majeure (changement profond), Mineure (nouvelle fonction), Correctif (réparation).
 // c = changements visibles ; x = opérations sur les données (pour la responsable).
-window.JOURNAL = [{v:"2.4.21",t:"Mineure",n:"Evydent Direction : patient non venu",d:"14 décembre 2026",
+window.JOURNAL = [{v:"2.4.22",t:"Mineure",n:"Evydent Direction : écran « Contrôles réalisés »",d:"14 décembre 2026",
+c:["Nouvel écran « Contrôles réalisés » (2e ligne du menu) : en haut, une carte par dentiste avec la date de son dernier contrôle (« il y a 6 jours »), le nombre de contrôles, « Jamais contrôlé » en rouge, « Plus de 2 mois » en orange et les dossiers importés encore en attente. Cliquer sur un dentiste ne montre que ses contrôles.",
+"Dessous, la liste de tous les contrôles, du plus récent au plus ancien, rangée par mois : date du contrôle, dentiste, jour(s) de consultation contrôlés, nombre de dossiers, conformité, date de présentation et date du mail. Un clic ouvre le compte rendu. Filtres par période et par dentiste.",
+"En bas, « Pas encore contrôlés » : les jours de consultation déjà importés dont des dossiers restent à contrôler ; un clic ouvre directement l’écran Contrôle sur ce jour."]},
+{v:"2.4.21",t:"Mineure",n:"Evydent Direction : patient non venu",d:"14 décembre 2026",
 c:["Contrôle : nouveau bouton « Patient non venu » pour un patient présent sur l’agenda Doctolib mais qui ne s’est pas présenté. Le dossier est marqué « Non venu » (pastille violette) et n’est plus compté : ni dans les dossiers contrôlés, ni dans le taux de conformité, ni dans le mail, ni dans le suivi. « Le patient est venu : le contrôler » annule si on s’est trompé.",
 "Collage de la liste Doctolib : l’heure d’arrivée (colonne « Arrivé à ») est maintenant relevée. Dans la liste du jour, chaque patient affiche « arrivé(e) à 09:14 », ou « arrivée non notée (Doctolib) » en orange : dans ce cas, un bandeau dans le dossier rappelle de vérifier s’il est venu.",
 "Compte rendu : sous « Dossiers contrôlés », le nombre de patients non venus (non comptés) est indiqué."],

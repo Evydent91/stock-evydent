@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var C = window.CONFIG, sb = window.supabase.createClient(C.url, C.key);
-  var DR_VERSION = '1.1.0';
+  var DR_VERSION = '1.2.0';
   var S = { session: null, me: null, tab: 'drsaisie', dr: null, lid: null, err: '', lbusy: false };
 
   // =====================================================================
@@ -197,7 +197,7 @@
     { c: 'rnf', t: 'Acte réalisé non facturé', g: 'fact', com: true },
     { c: 'autre', t: 'Autre problème', g: 'autre', com: true }
   ];
-  var DR_TABS = ['drsaisie', 'drcr', 'drsuivi', 'drreg'];
+  var DR_TABS = ['drsaisie', 'drhist', 'drcr', 'drsuivi', 'drreg'];
   SVGI.drcontrole = '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12l2 2 4-4M9 17h6"/>';
   SVGI.drcr = '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>';
   SVGI.drmail = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>';
@@ -590,6 +590,64 @@
   }
   function drPresente() { var D = drEt(), c = drCR(D.cPrat, D.cDate); drNoterCR({ presente_le: c && c.presente_le ? null : new Date().toISOString() }); }
 
+  // ---------- Écran : contrôles réalisés (quand, quels dentistes) ----------
+  // Un contrôle = un praticien + une date de contrôle (les patients non venus sont mis à part)
+  function drSeances(prat, du, au) {
+    var m = {};
+    drEt().dos.forEach(function (x) {
+      if (!x.date_controle || x.absent || (prat && x.praticien_id !== +prat) || (du && x.date_controle < du) || (au && x.date_controle > au)) return;
+      var k = x.praticien_id + '|' + x.date_controle;
+      (m[k] = m[k] || { prat: x.praticien_id, date: x.date_controle, jours: {} }).jours[x.date_visite] = 1;
+    });
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : drNomPrat(a.prat).localeCompare(drNomPrat(b.prat)); });
+  }
+  function drJours(iso) { return Math.round((new Date(drAuj() + 'T12:00:00') - new Date(iso + 'T12:00:00')) / 864e5); }
+  function drIlYa(iso) { var n = drJours(iso); return n <= 0 ? 'aujourd’hui' : n === 1 ? 'hier' : n < 31 ? 'il y a ' + n + ' jours' : n < 365 ? 'il y a ' + Math.round(n / 30.4) + ' mois' : 'il y a plus d’un an'; }
+  function drMois(iso) { var t = new Date(iso.slice(0, 7) + '-15T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function drJM(ts) { return new Date(ts).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }); }
+  function vDrHist() {
+    var D = drEt(), P = drPeriode(D.hper || 'tout'), du = P[0], au = P[1], prats = drPrats();
+    var tout = drSeances(null), L = drSeances(D.hPrat, du, au), att = {};
+    D.dos.forEach(function (x) { if (x.date_controle || x.absent) return; var k = x.praticien_id + '|' + x.date_visite; att[k] = (att[k] || 0) + 1; });
+    var h = drEntete('Evydent Direction · Contrôles réalisés', 'Contrôles réalisés', tout.length ? tout.length + ' ' + pl(tout.length, 'contrôle') + ' ' + pl(tout.length, 'enregistré') + ' · dernier le ' + drD(tout[0].date) : 'Aucun contrôle enregistré pour l’instant');
+    h += '<div class="dr-corps"><section class="card dr-sec"><div class="row wrap"><h2 class="grow">Dernier contrôle de chaque dentiste</h2><small class="mu">Cliquez sur un dentiste pour ne voir que ses contrôles</small></div><div class="dr-qui">' + prats.map(function (p) {
+      var s = tout.filter(function (x) { return x.prat === p.id; }), der = s[0], on = +D.hPrat === p.id;
+      var nAtt = Object.keys(att).filter(function (k) { return +k.split('|')[0] === p.id; }).reduce(function (t, k) { return t + att[k]; }, 0);
+      return '<button class="dr-qui-c' + (on ? ' on' : '') + '" data-drhp="' + p.id + '" aria-pressed="' + on + '"><b>' + esc(p.nom) + '</b>'
+        + (der ? '<span class="dr-qui-d">' + drD(der.date) + '</span><small>' + drIlYa(der.date) + ' · ' + s.length + ' ' + pl(s.length, 'contrôle') + ' au total</small>' : '<span class="dr-chip ko">Jamais contrôlé</span>')
+        + (der && drJours(der.date) > 60 ? '<span class="dr-chip warn">Plus de 2 mois</span>' : '')
+        + (nAtt ? '<span class="dr-chip">' + nAtt + ' ' + pl(nAtt, 'dossier') + ' en attente</span>' : '') + '</button>';
+    }).join('') + '</div></section>';
+    var per = [['3m', '3 derniers mois'], ['12m', '12 derniers mois'], ['annee', 'Année ' + new Date().getFullYear()], ['tout', 'Tout']], hp = D.hper || 'tout';
+    h += '<div class="dr-barre"><div class="dr-pills" role="group" aria-label="Période">' + per.map(function (p) { return '<button class="dr-pill' + (hp === p[0] ? ' on' : '') + '" data-drhper="' + p[0] + '" aria-pressed="' + (hp === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div><span class="grow"></span>'
+      + '<label class="dr-ch">Dentiste' + drSelPrat('data-drs="hprat"', D.hPrat, 'Tous les dentistes') + '</label></div>';
+    h += '<section class="card dr-sec dr-tab-w"><h2>' + (D.hPrat ? 'Contrôles de ' + esc(drNomPrat(D.hPrat)) : 'Tous les contrôles') + ' <small class="mu">· ' + L.length + '</small></h2>';
+    if (!L.length) h += '<p class="mu">Aucun contrôle sur cette période.</p>';
+    else {
+      h += '<table class="dr-tab dr-hist"><thead><tr><th scope="col">Date du contrôle</th><th scope="col">Dentiste</th><th scope="col">Consultations du</th><th scope="col">Dossiers</th><th scope="col">Conformité</th><th scope="col">Présenté</th><th scope="col">Mail préparé</th><th scope="col"><span class="dr-sr">Ouvrir</span></th></tr></thead><tbody>';
+      var mois = '';
+      L.forEach(function (s) {
+        if (s.date.slice(0, 7) !== mois) { mois = s.date.slice(0, 7); h += '<tr class="dr-mois"><th colspan="8" scope="colgroup">' + drMois(s.date) + '</th></tr>'; }
+        var B = drBilan(s.prat, s.date), c = drCR(s.prat, s.date), ac = B.n - B.ras;
+        h += '<tr data-drcrx="' + s.prat + '|' + s.date + '" tabindex="0" title="Ouvrir le compte rendu"><td><b>' + drD(s.date) + '</b></td><th scope="row">' + esc(drNomPrat(s.prat)) + '</th><td>' + Object.keys(s.jours).sort().map(drD).join(', ') + '</td>'
+          + '<td>' + B.n + (B.nAbs ? ' <small class="mu">+ ' + B.nAbs + ' non ' + pl(B.nAbs, 'venu') + '</small>' : '') + '</td>'
+          + '<td><span class="dr-chip ' + (B.taux >= .9 ? 'ok' : B.taux >= .7 ? 'warn' : 'ko') + '">' + drPct(B.taux) + '</span>' + (ac ? ' <small class="mu">' + ac + ' à corriger</small>' : '') + '</td>'
+          + '<td>' + (c && c.presente_le ? '<span class="dr-chip ok">' + drJM(c.presente_le) + '</span>' : '<span class="dr-chip">Pas encore</span>') + '</td>'
+          + '<td>' + (c && c.mail_le ? '<span class="dr-chip ok">' + drJM(c.mail_le) + '</span>' : '<span class="dr-chip">Pas encore</span>') + '</td>'
+          + '<td class="dr-go">Compte rendu ' + ico('suiv', 16, 2.6) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+    h += '</section>';
+    var ka = Object.keys(att).filter(function (k) { return !D.hPrat || +k.split('|')[0] === +D.hPrat; }).sort(function (a, b) { var x = a.split('|')[1], y = b.split('|')[1]; return x < y ? 1 : x > y ? -1 : 0; });
+    if (ka.length) h += '<section class="card dr-sec"><h2>Pas encore contrôlés</h2><p class="mu dr-pied">Jours de consultation déjà importés dont des dossiers restent à contrôler.</p><div class="dr-att">' + ka.map(function (k) {
+      var p = k.split('|');
+      return '<button class="dr-att-l" data-drjr="' + k + '"><b>' + esc(drNomPrat(p[0])) + '</b><span class="grow">consultations du ' + drD(p[1]) + '</span><span class="dr-chip warn">' + att[k] + ' à contrôler</span>' + ico('suiv', 16, 2.6) + '</button>';
+    }).join('') + '</div></section>';
+    return h + '</div>';
+  }
+  function drVoirSeance(k) { var D = drEt(), p = k.split('|'); D.cPrat = +p[0]; D.cDate = p[1]; S.tab = 'drcr'; render(); window.scrollTo(0, 0); }
+
   // ---------- Écran : suivi des praticiens ----------
   function drSpark(vals) {
     if (vals.length < 2) return '<span class="mu">—</span>';
@@ -673,6 +731,7 @@
     if (!D.etat) return '<p class="chargement">Chargement…</p>';
     if (!D.etat.acces) return vDrAcces();
     if (!D.pret) return D.err ? '<div class="dr-corps"><div class="card ban ko">' + esc(D.err) + '</div><button class="btn" data-act="drrecharge">Réessayer</button></div>' : '<p class="chargement">Chargement…</p>';
+    if (S.tab === 'drhist') return vDrHist();
     if (S.tab === 'drcr') return vDrCR();
     if (S.tab === 'drsuivi') return vDrSuivi();
     if (S.tab === 'drreg') return vDrReg();
@@ -685,6 +744,9 @@
     if (d.tab && DR_TABS.indexOf(d.tab) >= 0) { if (S.tab === 'drsaisie' && d.tab !== 'drsaisie' && !(await drQuitterForm())) return; if (S.tab === 'drsaisie' && D.f) D.f.modif = false; S.tab = d.tab; if (d.tab === 'drreg') D.comptes = null; render(); window.scrollTo(0, 0); return; }
     if (d.drdos) { if (+d.drdos === D.sel) return; if (!(await drQuitterForm())) return; drOuvrir(D.dos.filter(function (x) { return x.id === +d.drdos; })[0]); render(); return; }
     if (d.drper) { D.per = d.drper; render(); return; }
+    if (d.drhper) { D.hper = d.drhper; render(); return; }
+    if (d.drhp) { D.hPrat = +D.hPrat === +d.drhp ? null : +d.drhp; render(); return; }
+    if (d.drjr) { var jr = d.drjr.split('|'); D.sPrat = +jr[0]; D.sJour = jr[1]; drOuvrir(null); S.tab = 'drsaisie'; render(); window.scrollTo(0, 0); return; }
     if (d.drpren) { drPratRen(+d.drpren); return; }
     if (d.drpact) { drPratAct(+d.drpact); return; }
     switch (d.act) {
@@ -715,6 +777,7 @@
     }
     if (d.drs === 'cprat') { D.cPrat = +t.value || null; D.cDate = null; render(); return; }
     if (d.drs === 'cdate') { D.cDate = t.value || null; render(); return; }
+    if (d.drs === 'hprat') { D.hPrat = +t.value || null; render(); return; }
     if (d.drpt && D.f) { D.f.an[d.drpt] = t.checked; D.f.modif = true; render(); if (t.checked && drPt(d.drpt).com) { var ta = document.querySelector('[data-drcom="' + d.drpt + '"]'); if (ta) ta.focus(); } return; }
     if (d.drf && D.f) { D.f[d.drf] = t.value; D.f.modif = true; if (d.drf === 'nom3' || d.drf === 'prenom3') render(); return; }
     if (d.dracc) { drAcces(d.dracc, t.value || null); return; }
@@ -727,6 +790,7 @@
   function drClavier(e) {
     var t = e.target;
     if (e.key === 'Enter' && t.tagName === 'TR' && t.dataset.drlig) { drVoirLigne(+t.dataset.drlig); return true; }
+    if (e.key === 'Enter' && t.tagName === 'TR' && t.dataset.drcrx) { drVoirSeance(t.dataset.drcrx); return true; }
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && S.tab === 'drsaisie' && drEt().f) { drEnregistrer(false); return true; }
     return false;
   }
@@ -780,7 +844,7 @@
     var aF = D.dos.filter(function (x) { return !x.date_controle; }).length;
     var it = function (tab, n, ic, b, at) { return '<button class="rail-l' + (cur === tab ? ' on' : '') + '" ' + (at || 'data-tab="' + tab + '"') + (cur === tab ? ' aria-current="page"' : '') + ' title="' + esc(n) + '"><span class="rail-i">' + ico(ic, 21, 2.1) + (b && mini ? '<em class="rail-p">' + b + '</em>' : '') + '</span><span class="rail-t">' + n + '</span>' + (b && !mini ? '<em class="rail-b">' + b + '</em>' : '') + '</button>'; };
     return '<nav class="rail" aria-label="Pages d’Evydent Direction"><div class="rail-hd"><img class="rail-lo" src="../assets/icone-192.png" alt="" aria-hidden="true"><b class="rail-t">Direction</b></div>'
-      + it('drsaisie', 'Contrôle', 'drcontrole', aF) + it('drcr', 'Compte rendu', 'drcr') + it('drsuivi', 'Suivi des praticiens', 'graph')
+      + it('drsaisie', 'Contrôle', 'drcontrole', aF) + it('drhist', 'Contrôles réalisés', 'calendrier') + it('drcr', 'Compte rendu', 'drcr') + it('drsuivi', 'Suivi des praticiens', 'graph')
       + (drDirige() ? it('drreg', 'Réglages', 'reglage') : '')
       + '<span class="rail-sp"></span>'
       + '<a class="rail-l" href="../" title="Retour à Evydent"><span class="rail-i">' + ico('maison', 21, 2.1) + '</span><span class="rail-t">Retour à Evydent</span></a>'
@@ -790,7 +854,7 @@
   function vDrBarTel() {
     var t = S.tab;
     var it = function (tab, n, ic) { return '<button data-tab="' + tab + '" class="' + (t === tab ? 'on' : '') + '"' + (t === tab ? ' aria-current="page"' : '') + '><span class="bi">' + ico(ic, 24) + '</span><span>' + n + '</span></button>'; };
-    return '<nav class="bnav tg dr-bnav" aria-label="Pages">' + it('drsaisie', 'Contrôle', 'drcontrole') + it('drcr', 'Compte rendu', 'drcr') + it('drsuivi', 'Suivi', 'graph') + (drDirige() ? it('drreg', 'Réglages', 'reglage') : '') + '<button data-act="drsortir"><span class="bi">' + ico('changer', 24) + '</span><span>Sortir</span></button></nav>';
+    return '<nav class="bnav tg dr-bnav" aria-label="Pages">' + it('drsaisie', 'Contrôle', 'drcontrole') + it('drhist', 'Réalisés', 'calendrier') + it('drcr', 'Compte rendu', 'drcr') + it('drsuivi', 'Suivi', 'graph') + (drDirige() ? it('drreg', 'Réglages', 'reglage') : '') + '<button data-act="drsortir"><span class="bi">' + ico('changer', 24) + '</span><span>Sortir</span></button></nav>';
   }
   // Rendu : le champ en cours garde le curseur (repéré par son id ou ses attributs data-)
   function poser(app, h) {
@@ -820,6 +884,7 @@
   document.addEventListener('click', function (e) {
     if (!S.session || e.target.closest('.dlg-bg') || e.target.closest('#lform')) return;
     var lig = e.target.closest('tr[data-drlig]'); if (lig) { drVoirLigne(+lig.dataset.drlig); return; }
+    var se = e.target.closest('tr[data-drcrx]'); if (se) { drVoirSeance(se.dataset.drcrx); return; }
     var t = e.target.closest('button'); if (!t) return;
     var d = t.dataset;
     if (d.act === 'railmini') { try { localStorage.setItem('evy-rail', railMini() ? 'large' : 'mini'); } catch (er) {} render(); return; }
