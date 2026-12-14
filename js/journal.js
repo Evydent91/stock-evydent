@@ -5,7 +5,7 @@ window.JOURNAL = [{v:"2.4.21",t:"Mineure",n:"Evydent Direction : patient non ven
 c:["Contrôle : nouveau bouton « Patient non venu » pour un patient présent sur l’agenda Doctolib mais qui ne s’est pas présenté. Le dossier est marqué « Non venu » (pastille violette) et n’est plus compté : ni dans les dossiers contrôlés, ni dans le taux de conformité, ni dans le mail, ni dans le suivi. « Le patient est venu : le contrôler » annule si on s’est trompé.",
 "Collage de la liste Doctolib : l’heure d’arrivée (colonne « Arrivé à ») est maintenant relevée. Dans la liste du jour, chaque patient affiche « arrivé(e) à 09:14 », ou « arrivée non notée (Doctolib) » en orange : dans ce cas, un bandeau dans le dossier rappelle de vérifier s’il est venu.",
 "Compte rendu : sous « Dossiers contrôlés », le nombre de patients non venus (non comptés) est indiqué."],
-x:["Mise à jour 040 de la base (040_direction_absent.sql) : colonnes « absent » et « arrivee » ajoutées aux dossiers de contrôle. Passée sur la base de test."]},
+x:["Mise à jour 040 de la base (040_direction_absent.sql) : colonnes « absent » et « arrivee » ajoutées aux dossiers de contrôle. Passée sur la base de test, puis sur la base réelle le 14 décembre 2026."]},
 {v:"2.4.20",t:"Correctif",n:"Liste Professionnels de santé Evydent : une personne manquait",d:"10 décembre 2026",
 c:["Une personne qui pointe « à l’essai » n’apparaissait pas dans la liste Excel « Professionnels de santé Evydent ». Elle y figure maintenant, avec son n° RPPS."]},
 {v:"2.4.19",t:"Mineure",n:"N° RPPS des dentistes et de l’équipe, liste Excel",d:"10 décembre 2026",
