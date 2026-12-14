@@ -30,6 +30,12 @@
 .dr-chip.ok{background:var(--okbg);color:var(--ok)}
 .dr-chip.warn{background:var(--warnbg);color:var(--warn)}
 .dr-chip.ko{background:var(--kobg);color:var(--ko)}
+.dr-chip.abs{background:#ece8f4;color:#5b4a86}
+.dr-arr{display:block;font-size:12px;color:var(--ok)}
+.dr-arr.q{color:var(--warn);font-weight:600}
+.dr-abs{border-radius:12px;padding:14px 16px;background:#ece8f4;color:#3e3260;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.dr-abs p{margin:0}
+.dr-abs.q{background:var(--warnbg);color:var(--warn);display:block;font-size:14.5px}
 .dr-chip.gros{font-size:14px;padding:6px 12px}
 .dr-form{flex:999 1 560px;min-width:0;margin:0;padding:20px 22px;display:flex;flex-direction:column;gap:16px}
 .dr-form-hd{display:flex;flex-wrap:wrap;gap:12px;align-items:center}

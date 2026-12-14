@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var C = window.CONFIG, sb = window.supabase.createClient(C.url, C.key);
-  var DR_VERSION = '1.0.1';
+  var DR_VERSION = '1.1.0';
   var S = { session: null, me: null, tab: 'drsaisie', dr: null, lid: null, err: '', lbusy: false };
 
   // =====================================================================
@@ -263,20 +263,21 @@
 
   // ---------- Calculs ----------
   function drListe(prat, jour) { return drEt().dos.filter(function (x) { return x.praticien_id === +prat && x.date_visite === jour; }).sort(function (a, b) { return a.id - b.id; }); }
-  function drStatut(x) { return x.date_controle ? ((x.anomalies || []).length ? 'corr' : 'ras') : 'afaire'; }
+  function drStatut(x) { if (x.absent) return 'absent'; return x.date_controle ? ((x.anomalies || []).length ? 'corr' : 'ras') : 'afaire'; }
   function drManque(x) { return DR_POINTS.filter(function (p) { return p.com && (x.anomalies || []).indexOf(p.c) >= 0 && !String((x.commentaires || {})[p.c] || '').trim(); }); }
   // Contrôles d'un praticien : dates de contrôle distinctes, la plus récente d'abord
   function drDates(prat, du, au) {
     var m = {};
-    drEt().dos.forEach(function (x) { if (x.praticien_id === +prat && x.date_controle && (!du || x.date_controle >= du) && (!au || x.date_controle <= au)) m[x.date_controle] = 1; });
+    drEt().dos.forEach(function (x) { if (x.praticien_id === +prat && x.date_controle && !x.absent && (!du || x.date_controle >= du) && (!au || x.date_controle <= au)) m[x.date_controle] = 1; });
     return Object.keys(m).sort().reverse();
   }
   function drBilan(prat, date) {
-    var L = drEt().dos.filter(function (x) { return x.praticien_id === +prat && x.date_controle === date; });
+    var T = drEt().dos.filter(function (x) { return x.praticien_id === +prat && x.date_controle === date; });
+    var L = T.filter(function (x) { return !x.absent; }), nAbs = T.length - L.length;
     var n = L.length, ras = L.filter(function (x) { return !(x.anomalies || []).length; }).length, cpt = {};
     L.forEach(function (x) { (x.anomalies || []).forEach(function (c) { cpt[c] = (cpt[c] || 0) + 1; }); });
     var nbA = Object.keys(cpt).reduce(function (s, c) { return s + cpt[c]; }, 0);
-    return { L: L, n: n, ras: ras, taux: n ? ras / n : null, cpt: cpt, nbA: nbA };
+    return { L: L, n: n, ras: ras, taux: n ? ras / n : null, cpt: cpt, nbA: nbA, nAbs: nAbs };
   }
   function drPeriode(per) {
     var d = new Date(), a = drAuj();
@@ -288,6 +289,7 @@
 
   // ---------- Petits éléments ----------
   function drChip(st, n) {
+    if (st === 'absent') return '<span class="dr-chip abs">Non venu</span>';
     if (st === 'ras') return '<span class="dr-chip ok">RAS</span>';
     if (st === 'corr') return '<span class="dr-chip warn">À corriger' + (n ? ' · ' + n : '') + '</span>';
     return '<span class="dr-chip">À contrôler</span>';
@@ -312,7 +314,7 @@
     var D = drEt(); D.sel = x ? x.id : null;
     if (!x) { D.f = null; return; }
     var an = {}; (x.anomalies || []).forEach(function (c) { an[c] = true; });
-    D.f = { id: x.id, nom3: x.nom3 || '', prenom3: x.prenom3 || '', naissance: x.naissance || '', date_actes: x.date_actes || x.date_visite || '', motif: x.motif || '',
+    D.f = { id: x.id, absent: !!x.absent, arrivee: x.arrivee || '', source: x.source || '', nom3: x.nom3 || '', prenom3: x.prenom3 || '', naissance: x.naissance || '', date_actes: x.date_actes || x.date_visite || '', motif: x.motif || '',
       date_controle: x.date_controle || drAuj(), an: an, com: Object.assign({}, x.commentaires || {}), commentaire: x.commentaire || '', modif: false, essai: false };
   }
   function vDrSaisie() {
@@ -330,15 +332,21 @@
       + (drDates(D.sPrat).length ? '<button class="btn gold sm" data-act="drvoircr">Voir le compte rendu ' + ico('suiv', 16, 2.6) + '</button>' : '')
       + '</div>';
     if (!D.sPrat) return h + '<div class="card">Ajoutez d’abord les praticiens dans Réglages.</div></div>';
-    h += '<div class="dr-2col"><section class="dr-liste" aria-label="Dossiers du jour"><div class="dr-liste-hd"><h2>Dossiers du jour</h2><span>' + fait + ' / ' + L.length + ' contrôlés</span></div>';
+    h += '<div class="dr-2col"><section class="dr-liste" aria-label="Dossiers du jour"><div class="dr-liste-hd"><h2>Dossiers du jour</h2><span>' + fait + ' / ' + L.length + ' ' + pl(fait, 'traité') + '</span></div>';
     if (!L.length) h += '<p class="mu dr-vide">Aucun dossier pour ce jour.<br>Collez la liste des rendez-vous copiée dans Doctolib, ou ajoutez les dossiers un par un.</p>';
     L.forEach(function (x) {
       var st = drStatut(x), m = drManque(x).length;
-      h += '<button class="dr-dos' + (D.sel === x.id ? ' on' : '') + '" data-drdos="' + x.id + '"><span class="grow"><b>' + esc(x.nom3 + ' ' + (x.prenom3 || '')) + '</b><small>' + (x.naissance ? 'né(e) le ' + drD(x.naissance) : '<em>naissance à compléter</em>') + (x.motif ? ' · ' + esc(x.motif) : '') + '</small></span>'
+      h += '<button class="dr-dos' + (D.sel === x.id ? ' on' : '') + '" data-drdos="' + x.id + '"><span class="grow"><b>' + esc(x.nom3 + ' ' + (x.prenom3 || '')) + '</b><small>' + (x.naissance ? 'né(e) le ' + drD(x.naissance) : '<em>naissance à compléter</em>') + (x.motif ? ' · ' + esc(x.motif) : '') + '</small>' + drArrivee(x) + '</span>'
         + (m ? '<span class="dr-chip ko" title="Commentaire obligatoire manquant">!</span>' : '') + drChip(st, (x.anomalies || []).length) + '</button>';
     });
     h += '</section>' + vDrForm() + '</div></div>';
     return h;
+  }
+  // Heure d'arrivée relevée dans Doctolib (colonne « Arrivé à ») : sans heure, le patient n'est peut-être pas venu
+  function drArrivee(x) {
+    if (x.absent || x.source !== 'doctolib') return '';
+    if (x.arrivee) return '<small class="dr-arr">arrivé(e) à ' + esc(x.arrivee) + '</small>';
+    return x.date_controle ? '' : '<small class="dr-arr q" title="Doctolib n’indique pas d’heure d’arrivée">arrivée non notée (Doctolib)</small>';
   }
   function vDrForm() {
     var D = drEt(), f = D.f;
@@ -353,7 +361,14 @@
       + '<label class="dr-ch">Date des actes<input type="date" data-drf="date_actes" value="' + esc(f.date_actes) + '"></label>'
       + '<label class="dr-ch large">Motif<input data-drf="motif" maxlength="120" value="' + esc(f.motif) + '"></label>'
       + '<label class="dr-ch">Date du contrôle<input type="date" data-drf="date_controle" value="' + esc(f.date_controle) + '"></label>'
-      + '</div><div class="dr-groupes">';
+      + '</div>';
+    if (f.absent) {
+      return h + '<div class="dr-abs"><b>Patient non venu</b><p>Ce dossier n’est pas compté dans le contrôle (ni dans les taux, ni dans le compte rendu).</p><button class="btn l sm" data-act="drvenu"' + (D.busy ? ' disabled' : '') + '>Le patient est venu : le contrôler</button></div>'
+        + '<div class="dr-actions"><button class="btn l sm ko-t" data-act="drsuppr">' + ico('poubelle', 18, 2.2) + ' Supprimer</button><span class="grow"></span><button class="btn" data-act="drsuiv">Dossier suivant ' + ico('suiv', 18, 2.6) + '</button></div></section>';
+    }
+    if (f.source === 'doctolib' && !f.arrivee) h += '<div class="dr-abs q"><b>Doctolib n’indique pas d’heure d’arrivée pour ce patient.</b> S’il ne s’est pas présenté, cliquez sur « Patient non venu ».</div>';
+    else if (f.arrivee) h += '<p class="mu" style="margin:0">Arrivé(e) à ' + esc(f.arrivee) + ' (Doctolib)</p>';
+    h += '<div class="dr-groupes">';
     DR_GROUPES.forEach(function (g) {
       h += '<fieldset class="dr-gr"><legend>' + esc(g[1]) + '</legend>';
       DR_POINTS.filter(function (p) { return p.g === g[0]; }).forEach(function (p) {
@@ -366,6 +381,7 @@
     });
     h += '</div><label class="dr-ch">Commentaires généraux (facultatif)<textarea rows="2" data-drf="commentaire" maxlength="2000">' + esc(f.commentaire) + '</textarea></label>'
       + '<div class="dr-actions"><button class="btn l sm ko-t" data-act="drsuppr">' + ico('poubelle', 18, 2.2) + ' Supprimer</button><span class="grow"></span>'
+      + '<button class="btn l" data-act="drabsent"' + (D.busy ? ' disabled' : '') + '>Patient non venu</button>'
       + '<button class="btn l" data-act="drras"' + (D.busy ? ' disabled' : '') + '>Rien à signaler</button>'
       + '<button class="btn" data-act="drenreg"' + (D.busy ? ' disabled' : '') + '>Enregistrer · dossier suivant ' + ico('suiv', 18, 2.6) + '</button></div></section>';
     return h;
@@ -380,7 +396,7 @@
     var manque = DR_POINTS.filter(function (p) { return p.com && f.an[p.c] && !String(f.com[p.c] || '').trim(); });
     if (manque.length) { f.essai = true; render(); toast('Commentaire obligatoire : ' + manque.map(drCourt).join(', ')); var t = document.querySelector('textarea.manque'); if (t) t.focus(); return; }
     var com = {}; codes.forEach(function (c) { if (drPt(c).com && String(f.com[c] || '').trim()) com[c] = String(f.com[c]).trim(); });
-    var row = { nom3: nom3, prenom3: pre3 || null, naissance: f.naissance || null, date_actes: f.date_actes || null, motif: String(f.motif || '').trim() || null,
+    var row = { absent: false, nom3: nom3, prenom3: pre3 || null, naissance: f.naissance || null, date_actes: f.date_actes || null, motif: String(f.motif || '').trim() || null,
       date_controle: f.date_controle, anomalies: codes, commentaires: com, commentaire: String(f.commentaire || '').trim() || null };
     D.busy = true; render();
     sb.from('direction_dossiers').update(row).eq('id', f.id).select().single().then(function (r) {
@@ -393,6 +409,27 @@
       drOuvrir(suiv || r.data); render();
       var fo = document.querySelector('.dr-form'); if (fo && fo.scrollIntoView && suiv) fo.scrollIntoView({ block: 'start', behavior: 'smooth' });
     });
+  }
+  function drSuivant(id) {
+    var D = drEt(), L = drListe(D.sPrat, D.sJour), i = L.map(function (x) { return x.id; }).indexOf(id);
+    return L.slice(i + 1).filter(function (x) { return !x.date_controle; })[0] || L.filter(function (x) { return !x.date_controle; })[0] || L[i + 1] || null;
+  }
+  function drMajDossier(id, row, msg, suivre) {
+    var D = drEt(); D.busy = true; render();
+    return sb.from('direction_dossiers').update(row).eq('id', id).select().single().then(function (r) {
+      D.busy = false;
+      if (r.error) { toast(msgErr(r.error)); render(); return; }
+      D.dos = D.dos.map(function (x) { return x.id === id ? r.data : x; });
+      toast(msg); drOuvrir(suivre ? (drSuivant(id) || r.data) : r.data); render();
+    });
+  }
+  function drAbsent() {
+    var D = drEt(), f = D.f; if (!f || D.busy) return;
+    drMajDossier(f.id, { absent: true, date_controle: f.date_controle || drAuj(), anomalies: [], commentaires: {} }, '✔ ' + (f.nom3 || '') + ' ' + (f.prenom3 || '') + ' : patient non venu (non compté)', true);
+  }
+  function drVenu() {
+    var D = drEt(), f = D.f; if (!f || D.busy) return;
+    drMajDossier(f.id, { absent: false, date_controle: null }, 'Dossier remis « à contrôler »', false);
   }
   async function drQuitterForm() {
     var D = drEt(); if (!D.f || !D.f.modif) return true;
@@ -432,16 +469,16 @@
     var res = [];
     for (var i = 0; i < lignes.length; i++) {
       var l = lignes[i]; if (/[()]/.test(l) || /^Absence\b/i.test(l)) continue;
-      var m = l.match(/^(?:\d{1,2}[:h]\d{2}\s+)?(?:(?:M\.|Mme|Mlle|Mr\.?|Monsieur|Madame)\s+)?((?:[A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ'’\-]+\s+)+)([A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]+(?:[-'’ ]+[A-ZÀ-ÖØ-Þa-zà-öø-ÿ][a-zà-öø-ÿ]*)*)\s*@?$/);
+      var m = l.match(/^(?:(\d{1,2})[:h](\d{2})\s+)?(?:(?:M\.|Mme|Mlle|Mr\.?|Monsieur|Madame)\s+)?((?:[A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ'’\-]+\s+)+)([A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]+(?:[-'’ ]+[A-ZÀ-ÖØ-Þa-zà-öø-ÿ][a-zà-öø-ÿ]*)*)\s*@?$/);
       if (!m) continue;
-      var nom = m[1].trim(), pre = m[2].trim(); if (dr3(nom).length < 2) continue;
+      var arr = m[1] ? String(+m[1]).padStart(2, '0') + ':' + m[2] : null, nom = m[3].trim(), pre = m[4].trim(); if (dr3(nom).length < 2) continue;
       var motif = null;
       for (var j = i + 1; j < Math.min(lignes.length, i + 5); j++) {
         var l2 = lignes[j]; if (ign.test(l2) || /^\d+\s*min$/.test(l2) || /^\d+$/.test(l2)) continue;
         if (/[()]/.test(l2) || /^(?:\d{1,2}[:h]\d{2}\s+)/.test(l2)) break;
         motif = l2.slice(0, 120); break;
       }
-      res.push({ nom3: dr3(nom), prenom3: dr3(pre) || null, motif: motif });
+      res.push({ nom3: dr3(nom), prenom3: dr3(pre) || null, motif: motif, arrivee: arr });
     }
     return res;
   }
@@ -511,7 +548,7 @@
     if (!D.cDate) return h + '<div class="card mu">Aucun dossier contrôlé pour ce praticien. Les contrôles apparaissent ici dès qu’un dossier est enregistré dans l’écran Contrôle.</div></div>';
     var B = drBilan(D.cPrat, D.cDate), prev = dates.filter(function (d) { return d < D.cDate; })[0], Bp = prev ? drBilan(D.cPrat, prev) : null;
     var ev = Bp && B.taux != null && Bp.taux != null ? B.taux - Bp.taux : null;
-    h += '<div class="dr-kpis"><div class="dr-kpi"><span>Dossiers contrôlés</span><b>' + B.n + '</b></div><div class="dr-kpi"><span>Sans anomalie</span><b class="ok">' + B.ras + '</b></div>'
+    h += '<div class="dr-kpis"><div class="dr-kpi"><span>Dossiers contrôlés</span><b>' + B.n + '</b>' + (B.nAbs ? '<small>+ ' + B.nAbs + ' ' + pl(B.nAbs, 'patient') + ' non ' + pl(B.nAbs, 'venu') + ', non ' + pl(B.nAbs, 'compté') + '</small>' : '') + '</div><div class="dr-kpi"><span>Sans anomalie</span><b class="ok">' + B.ras + '</b></div>'
       + '<div class="dr-kpi"><span>Taux de conformité</span><b>' + drPct(B.taux) + '</b></div>'
       + '<div class="dr-kpi"><span>Évolution</span>' + (Bp ? '<b class="' + (ev > 0 ? 'ok' : ev < 0 ? 'ko' : '') + '">' + drPts(ev) + '</b><small>vs ' + drD(prev) + ' (' + drPct(Bp.taux) + ')</small>' : '<small class="dr-kpi-t">Premier contrôle — comparaison au prochain</small>') + '</div></div>';
     var pts = DR_POINTS.filter(function (p) { return B.cpt[p.c] || (Bp && Bp.cpt[p.c]); });
@@ -568,7 +605,7 @@
     var tot = {}, mat = {}, prats = drPrats();
     h += '<section class="card dr-sec dr-tab-w"><table class="dr-tab"><thead><tr><th scope="col">Praticien</th><th scope="col">Contrôles</th><th scope="col">Dossiers</th><th scope="col">Conformité</th><th scope="col">Évolution</th><th scope="col">Courbe</th><th scope="col">Dernier contrôle</th><th scope="col">Erreur la plus fréquente</th></tr></thead><tbody>';
     prats.forEach(function (p) {
-      var ds = drDates(p.id, du, au).slice().reverse(), L = D.dos.filter(function (x) { return x.praticien_id === p.id && x.date_controle && (!du || x.date_controle >= du) && (!au || x.date_controle <= au); });
+      var ds = drDates(p.id, du, au).slice().reverse(), L = D.dos.filter(function (x) { return x.praticien_id === p.id && x.date_controle && !x.absent && (!du || x.date_controle >= du) && (!au || x.date_controle <= au); });
       var cpt = {}; L.forEach(function (x) { (x.anomalies || []).forEach(function (c) { cpt[c] = (cpt[c] || 0) + 1; tot[c] = (tot[c] || 0) + 1; }); });
       mat[p.id] = cpt;
       if (!L.length) { h += '<tr class="vide"><th scope="row">' + esc(p.nom) + '</th><td>0</td><td>—</td><td><span class="dr-chip">Pas encore contrôlé</span></td><td>—</td><td></td><td>—</td><td>—</td></tr>'; return; }
@@ -653,6 +690,9 @@
     switch (d.act) {
       case 'drenreg': drEnregistrer(false); return;
       case 'drras': drEnregistrer(true); return;
+      case 'drabsent': if (D.f && D.f.modif && !(await drQuitterForm())) return; drAbsent(); return;
+      case 'drvenu': drVenu(); return;
+      case 'drsuiv': if (D.f) { drOuvrir(drSuivant(D.f.id) || null); render(); } return;
       case 'drajout': drAjouter(); return;
       case 'drcoller': drColler(); return;
       case 'drsuppr': drSupprimer(); return;
