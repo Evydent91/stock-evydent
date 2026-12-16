@@ -6640,15 +6640,38 @@
     if (P.charge) return;
     var de = [lundiDe(regles().depuis || P.lundi), P.lundi].sort()[0], a = addJ(P.lundi, 4);
     P.charge = true;
-    Promise.all([
-      toutLire('planning', '*', function (q) { return q.eq('equipe_id', S.moiEq.id).gte('jour', de).lte('jour', a); }),
-      sb.from('dentistes').select('id,prenom,actif,jours,ordre,extra,present_du,present_au')
-    ]).then(function (r) {
-      var o = {}; r[0].forEach(function (x) { o[cleCase(x.equipe_id, String(x.jour).slice(0, 10), x.demi)] = x; });
-      P.rows = o; P.de = de; P.a = a; P.charge = false; if (!r[1].error) S.dentistes = r[1].data; S.conges = S.mesConges || []; render();
-    }).catch(function (e) { P.charge = false; toast(msgErr(e)); });
+    // Mise à jour 041 : les mêmes données que le planning de l'ordinateur (toute l'équipe, congés acceptés, dentistes),
+    // sans rien de personnel sur les collègues, pour faire exactement le même calcul que sur l'ordinateur
+    sb.rpc('mon_planning_donnees', { p_de: de, p_a: a }).then(function (rr) {
+      if (rr.error || !rr.data) throw rr.error || new Error('vide');
+      var D = rr.data, o = {}, tv = {};
+      (D.rows || []).forEach(function (x) { o[cleCase(x.equipe_id, String(x.jour).slice(0, 10), x.demi)] = x; });
+      (D.trames || []).forEach(function (x) { (tv[x.equipe_id] = tv[x.equipe_id] || []).push(x); });
+      P.rows = o; P.de = de; P.a = a; P.charge = false;
+      P.ctx = { equipe: D.equipe || [], conges: D.conges || [], trames: tv };
+      S.dentistes = D.dentistes || []; S.conges = S.mesConges || []; render();
+    }).catch(function () {
+      // Base sans la mise à jour 041 : calcul avec ce que l'assistante peut lire
+      Promise.all([
+        toutLire('planning', '*', function (q) { return q.eq('equipe_id', S.moiEq.id).gte('jour', de).lte('jour', a); }),
+        sb.from('dentistes').select('id,prenom,actif,jours,ordre,extra,present_du,present_au')
+      ]).then(function (r) {
+        var o = {}; r[0].forEach(function (x) { o[cleCase(x.equipe_id, String(x.jour).slice(0, 10), x.demi)] = x; });
+        P.rows = o; P.de = de; P.a = a; P.charge = false; P.ctx = null; if (!r[1].error) S.dentistes = r[1].data; S.conges = S.mesConges || []; render();
+      }).catch(function (e) { P.charge = false; toast(msgErr(e)); });
+    });
   }
-  function vMonPlanningA() {
+  // Calcule « Mon planning » avec les données de toute l'équipe (comme l'ordinateur), puis remet l'état de l'assistante
+  function avecCtxPlanning(fn) {
+    var P = S.pl, C = P && P.ctx; if (!C) return fn();
+    var sv = { e: S.equipe, c: S.conges, t: S.trames }, vide = function () { Object.keys(JOUR_CACHE).forEach(function (k) { delete JOUR_CACHE[k]; }); };
+    var moi = S.moiEq && String(S.moiEq.id);
+    S.equipe = C.equipe.map(function (x) { return String(x.id) === moi ? Object.assign({}, x, S.moiEq, { trame: x.trame, offs: x.offs, regles: x.regles }) : x; });
+    S.conges = C.conges; S.trames = C.trames; vide();
+    try { return fn(); } finally { S.equipe = sv.e; S.conges = sv.c; S.trames = sv.t; vide(); }
+  }
+  function vMonPlanningA() { return avecCtxPlanning(vMonPlanning0); }
+  function vMonPlanning0() {
     var p = S.moiEq, h = hdA({ back: ['data-tab="moi"', 'Moi'], t: 'Mon planning', cab: '<span class="a-cale"></span>', fixe: true }) + '<div class="a-corps">';
     if (!p || !(S.visible && S.visible.planning)) return h + '<p class="a-vide">Le planning n’est pas encore affiché pour les assistantes.</p></div>';
     if (!S.pl || !S.pl.de) { chargerMonPlanning(); return h + '<p class="a-vide">Chargement…</p></div>'; }
