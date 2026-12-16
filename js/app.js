@@ -6642,7 +6642,7 @@
     P.charge = true;
     Promise.all([
       toutLire('planning', '*', function (q) { return q.eq('equipe_id', S.moiEq.id).gte('jour', de).lte('jour', a); }),
-      sb.from('dentistes').select('id,prenom,actif,jours,ordre')
+      sb.from('dentistes').select('id,prenom,actif,jours,ordre,extra,present_du,present_au')
     ]).then(function (r) {
       var o = {}; r[0].forEach(function (x) { o[cleCase(x.equipe_id, String(x.jour).slice(0, 10), x.demi)] = x; });
       P.rows = o; P.de = de; P.a = a; P.charge = false; if (!r[1].error) S.dentistes = r[1].data; S.conges = S.mesConges || []; render();

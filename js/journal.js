@@ -1,7 +1,9 @@
 // Journal des versions (affiché dans Plus, pour la référente et la responsable).
 // Types : Majeure (changement profond), Mineure (nouvelle fonction), Correctif (réparation).
 // c = changements visibles ; x = opérations sur les données (pour la responsable).
-window.JOURNAL = [{v:"2.4.22",t:"Mineure",n:"Evydent Direction : écran « Contrôles réalisés »",d:"14 décembre 2026",
+window.JOURNAL = [{v:"2.4.23",t:"Correctif",n:"Planning sur le téléphone d’une assistante : jours en plus des dentistes",d:"16 décembre 2026",
+c:["« Mon planning » sur le téléphone d’une assistante ne connaissait pas les jours en plus des dentistes (ni leurs dates d’arrivée et de départ). Un jour en plus de son dentiste attitré, l’assistante voyait sa semaine type (par exemple Admin, ou son poste de repli) au lieu d’être avec son dentiste, alors que le planning de la référente était juste. Le téléphone lit maintenant ces informations et affiche la même chose que le planning sur ordinateur."]},
+{v:"2.4.22",t:"Mineure",n:"Evydent Direction : écran « Contrôles réalisés »",d:"14 décembre 2026",
 c:["Nouvel écran « Contrôles réalisés » (2e ligne du menu) : en haut, une carte par dentiste avec la date de son dernier contrôle (« il y a 6 jours »), le nombre de contrôles, « Jamais contrôlé » en rouge, « Plus de 2 mois » en orange et les dossiers importés encore en attente. Cliquer sur un dentiste ne montre que ses contrôles.",
 "Dessous, la liste de tous les contrôles, du plus récent au plus ancien, rangée par mois : date du contrôle, dentiste, jour(s) de consultation contrôlés, nombre de dossiers, conformité, date de présentation et date du mail. Un clic ouvre le compte rendu. Filtres par période et par dentiste.",
 "En bas, « Pas encore contrôlés » : les jours de consultation déjà importés dont des dossiers restent à contrôler ; un clic ouvre directement l’écran Contrôle sur ce jour."]},
