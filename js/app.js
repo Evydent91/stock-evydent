@@ -4992,38 +4992,35 @@
   }
   function auLieu(a) { var n = affTxt(a); return a === 'STE' ? 'au lieu de la Sté' : 'au lieu ' + (/^[aeiouyàâéèêîôûh]/i.test(n) ? 'd’' : 'de ') + n; }
   function estJoker(p, j) { var l = (p && p.regles || {}).joker; return Array.isArray(l) && l.indexOf(j) >= 0; }
-  // Relais : un dentiste commence avant l'arrivée de son assistante ou finit après son départ ; quelqu'un de présent dont
-  // le dentiste n'a pas encore commencé (ou a déjà fini), ou qui est en Sté, prend le relais. Personne ne change d'heures.
+  // Relais du matin : un dentiste commence avant l'arrivée de son assistante ; quelqu'un de présent dont le dentiste n'a pas
+  // encore commencé, ou qui est en Sté, prend le relais. Personne ne change d'heures. Le soir : rien, l'équipe s'arrange.
   function relaisJour(iso) {
     var K = 'R' + iso; if (JOUR_CACHE[K]) return JOUR_CACHE[K];
     var l = [], j = jourSem(iso); if (iso < SEULS_DU || j < 1 || j > 5 || ferie(iso)) return (JOUR_CACHE[K] = l);
     var ps = (S.equipe || []).filter(function (p) { return p.actif && aDent(p.type); }).sort(function (a, b) { return (a.ordre - b.ordre) || (a.id - b.id); });
     var ef = {}; ps.forEach(function (p) { ef[p.id] = { AM: caseEff(p, iso, 'AM'), PM: caseEff(p, iso, 'PM') }; });
     (S.dentistes || []).filter(function (d) { return dentPresent(d, iso); }).sort(function (a, b) { return a.ordre - b.ordre; }).forEach(function (d) {
-      ['AM', 'PM'].forEach(function (k) {
-        var h = dentHor(d, j, k === 'AM' ? 'am' : 'pm'); if (!h) return;
+      ['AM'].forEach(function (k) {
+        var h = dentHor(d, j, 'am'); if (!h) return;
         var av = ps.map(function (p) { return ef[p.id][k]; }).filter(function (c) { return c.a === 'D:' + d.id && c.de && c.fi; }); if (!av.length) return;
-        var x = k === 'AM' ? av.map(function (c) { return c.de; }).sort()[0] : av.map(function (c) { return c.fi; }).sort().pop();
-        if (k === 'AM' && x > h.de && x < h.fi) l.push({ d: d, k: k, de: h.de, fi: x }); else if (k === 'PM' && x < h.fi && x > h.de) l.push({ d: d, k: k, de: x, fi: h.fi });
+        var x = av.map(function (c) { return c.de; }).sort()[0];
+        if (x > h.de && x < h.fi) l.push({ d: d, k: k, de: h.de, fi: x });
       });
     });
     var libre = function (p, t) {   // 0 = non ; 2 = son dentiste n'est pas au fauteuil ; 1 = en Sté
       var c = ef[p.id][t.k]; if (!c.a || !c.de || !c.fi || c.de > t.de || c.fi < t.fi) return 0;
       if (c.a === 'STE') return 1; if (c.a.slice(0, 2) !== 'D:' || c.a === 'D:' + t.d.id) return 0;
-      var h = dentHor(dentById(c.a.slice(2)), j, t.k === 'AM' ? 'am' : 'pm'); if (!h || !(t.k === 'AM' ? h.de >= t.fi : h.fi <= t.de)) return 0;
-      // le soir, il doit lui rester au moins 30 min pour finir son propre cabinet (temps après le départ de son dentiste, moins le relais)
-      return t.k === 'PM' && (enMin(c.fi) - enMin(h.fi)) - (enMin(t.fi) - enMin(t.de)) < 30 ? 0 : 2;
+      var h = dentHor(dentById(c.a.slice(2)), j, 'am'); return h && h.de >= t.fi ? 2 : 0;
     };
     l.forEach(function (t) {
       var best = null, bn = 0; ps.forEach(function (p) {
         var n = libre(p, t); if (!n || l.some(function (u) { return u !== t && u.p && u.p.id === p.id && u.k === t.k && u.de < t.fi && u.fi > t.de; })) return;
-        n = n * 10 + l.filter(function (u) { return u !== t && u.d.id === t.d.id && (u.p ? u.p.id === p.id : libre(p, u)); }).length;   // de préférence la même personne matin et soir
         if (n > bn) { bn = n; best = p; }
       }); t.p = best;
     });
     return (JOUR_CACHE[K] = l);
   }
-  function relaisDe(p, iso) {   // « Dr Angela 9h30–10h, 18h–18h45 » pour la personne qui prend le relais
+  function relaisDe(p, iso) {   // « Dr Angela 9h30–10h » pour la personne qui prend le relais
     var g = {}; relaisJour(iso).forEach(function (t) { if (t.p && String(t.p.id) === String(p.id)) (g[t.d.prenom] = g[t.d.prenom] || []).push(ft(t.de) + '–' + ft(t.fi)); });
     return Object.keys(g).map(function (n) { return 'Dr ' + n + ' ' + g[n].join(', '); }).join(' ; ');
   }

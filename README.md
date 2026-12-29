@@ -41,7 +41,7 @@ Dernière migration notée comme appliquée sur la prod : 041 (041_mon_planning.
 
 **`038_direction.sql`** (Evydent Direction, site séparé `/direction`) — passée sur Evydent-Dev et sur Evydent-Prod le 8 décembre 2026 (version 2.4.17 ; accès « direction » donné au compte de la responsable sur les deux bases ; sur la prod, les 12 dossiers du Dr Maarek du 07/12/2026 repris du tableau de contrôle, source « tableau »). Crée les tables `direction_acces`, `direction_praticiens`, `direction_dossiers`, `direction_comptes_rendus`, `direction_parametres` (lisibles et modifiables seulement par les comptes de `direction_acces`). Sur la prod, après la migration : donner l'accès « direction » à la responsable (requête en tête du fichier 038) ; les autres accès se donnent dans le site (Réglages › Accès).
 
-**`042_dentistes_horaires.sql`** (heures habituelles des dentistes, version 2.4.27) — passée sur Evydent-Dev le 29 décembre 2026, **pas encore sur la prod** (avec la 2.4.27). Sans elle, les cases d'heures n'apparaissent pas et le reste fonctionne.
+**`042_dentistes_horaires.sql`** (heures habituelles des dentistes, version 2.4.28) — passée sur Evydent-Dev le 29 décembre 2026, **pas encore sur la prod** (avec la 2.4.28). Sans elle, les cases d'heures n'apparaissent pas et le reste fonctionne.
 
 **`041_mon_planning.sql`** (« Mon planning » du téléphone = calcul identique à l’ordinateur, version 2.4.23) — passée sur Evydent-Dev et sur Evydent-Prod le 16 décembre 2026. Fonction en lecture seule `mon_planning_donnees(de, a)`, sans donnée personnelle sur les collègues.
 
