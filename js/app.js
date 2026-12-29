@@ -1523,10 +1523,11 @@
       var tous = (S.dentistes || []); var parPrenom = function (devId) { if (md[devId]) return md[devId]; return null; };
       var remap = function (a) { if (a && a.slice(0, 2) === 'D:') { var n = parPrenom(a.slice(2)); return n ? 'D:' + n : 'OFF'; } return a; };
       var remapT = function (t) { var o = JSON.parse(JSON.stringify(t || {})); Object.keys(o).forEach(function (j) { ['am', 'pm'].forEach(function (k) { if (o[j] && o[j][k] && o[j][k].a) o[j][k].a = remap(o[j][k].a); }); }); return o; };
+      var remapR = function (g) { var o = JSON.parse(JSON.stringify(g || {})); if (o.hdent) o.hdent = o.hdent.filter(function (x) { return md[x.d]; }).map(function (x) { return Object.assign({}, x, { d: md[x.d] }); }); return o; };
       // 3. fiches
       var me = {};
       for (var k = 0; k < F.equipe.length; k++) {
-        var p = F.equipe[k], op = { prenom: p.prenom, type: p.type, statut: p.statut, contrat_h: p.contrat_h, ecole_jour: p.ecole_jour, actif: p.actif, trame: remapT(p.trame), consigne: p.consigne, regles: p.regles || {}, ordre: p.ordre, offs: p.offs || [], pointage: p.pointage, profil_id: I.lien[p.id] || null };
+        var p = F.equipe[k], op = { prenom: p.prenom, type: p.type, statut: p.statut, contrat_h: p.contrat_h, ecole_jour: p.ecole_jour, actif: p.actif, trame: remapT(p.trame), consigne: p.consigne, regles: remapR(p.regles), ordre: p.ordre, offs: p.offs || [], pointage: p.pointage, profil_id: I.lien[p.id] || null };
         if (p.rpps && rppsCol(S.equipe)) op.rpps = p.rpps;
         var re = I.fiche[p.id] ? await sb.from('equipe').update(op).eq('id', I.fiche[p.id]).select().single() : await sb.from('equipe').insert(op).select().single();
         if (re.error) throw re.error; me[p.id] = re.data.id;
@@ -2021,10 +2022,18 @@
     R.regles = function () {
       var rg = p.regles || {}, k = Object.keys(rg).filter(function (z) { return ABS.indexOf(z) >= 0 && rg[z] !== '' && rg[z] != null; });
       return (aDent(p.type) ? '<label class="mu">Poste quand son dentiste est absent<select class="in" data-pff="repli">' + listeCodes(rg.repli).filter(function (z) { return ['ECOLE', 'OFF'].indexOf(z[0]) < 0; }).map(function (z) { return '<option value="' + z[0] + '"' + ((rg.repli || 'STE') === z[0] ? ' selected' : '') + '>' + z[1] + '</option>'; }).join('') + '</select></label>' : '')
+        + (aDent(p.type) ? '<h3 class="fi-h3">Heure d’arrivée selon le dentiste</h3>'
+          + (rg.hdent || []).map(function (x, n) {
+            return '<div class="fi-hdent"><label class="mu">Avec<select class="in" data-hdn="' + n + '|d"><option value="">Choisir…</option>' + (S.dentistes || []).filter(function (d) { return d.actif || String(d.id) === String(x.d); }).sort(function (a, b) { return a.ordre - b.ordre; }).map(function (d) { return '<option value="' + d.id + '"' + (String(d.id) === String(x.d) ? ' selected' : '') + '>Dr ' + esc(d.prenom) + '</option>'; }).join('') + '</select></label>'
+              + '<label class="mu">Commence à<input class="in" ' + HM + ' data-hdn="' + n + '|de" value="' + esc(x.de || '') + '"></label>'
+              + '<label class="mu">À partir du<input class="in" type="date" data-hdn="' + n + '|du" value="' + esc(x.du || '') + '"></label>'
+              + '<button class="h-rond gris" data-act="hdnsup" data-n="' + n + '" aria-label="Retirer cette règle">' + ico('poubelle', 18, 2) + '</button></div>';
+          }).join('')
+          + '<button class="btn l sm fi-hdaj" data-act="hdnaj">+ Ajouter une règle</button><p class="mu">Remplace l’heure de début de la semaine type les matins avec ce dentiste. Une case saisie à la main dans le planning garde ses heures.</p>' : '')
         + '<label class="mu">Consigne (affichée dans le planning)<textarea class="in" rows="3" data-pff="consigne" placeholder="Ex. : pas de samedi, finit à 17 h le mardi…">' + esc(p.consigne || '') + '</textarea></label>'
         + '<div class="fi-lien"><span><b>Heures comptées particulières</b><span class="mu">' + (k.length ? k.map(function (z) { return ABS_TXT[z] + ' ' + fh(+rg[z]); }).join(' · ') : 'règle générale') + '</span></span><button class="btn l sm" data-tab="pregles">Modifier</button></div>';
     };
-    var desc = { apercu: 'cette semaine, heures, congés, pointage', journal: 'tout ce qui s’est passé', annee: 'l’année jour par jour', infos: (nouv ? 'Prénom, type, statut, contrat' : esc(nomType(p)) + (ty.contrat !== false && c ? ' · ' + fh(c) : '')), semaine: fh(tot) + (da ? ' · Dr ' + esc(da.prenom) : ''), absences: (avenir.length ? avenir.length + ' à venir' : 'congés, formations, jours off'), compte: (prof ? esc(prof.identifiant) : 'pas de compte') + (p.pointage ? ' · pointe' : ''), regles: (p.consigne ? '« ' + esc(String(p.consigne).slice(0, 40)) + (p.consigne.length > 40 ? '…' : '') + ' »' : aDent(p.type) ? 'repli : ' + esc(affTxt((p.regles || {}).repli || 'STE')) : 'consigne, heures particulières') };
+    var desc = { apercu: 'cette semaine, heures, congés, pointage', journal: 'tout ce qui s’est passé', annee: 'l’année jour par jour', infos: (nouv ? 'Prénom, type, statut, contrat' : esc(nomType(p)) + (ty.contrat !== false && c ? ' · ' + fh(c) : '')), semaine: fh(tot) + (da ? ' · Dr ' + esc(da.prenom) : ''), absences: (avenir.length ? avenir.length + ' à venir' : 'congés, formations, jours off'), compte: (prof ? esc(prof.identifiant) : 'pas de compte') + (p.pointage ? ' · pointe' : ''), regles: (p.consigne ? '« ' + esc(String(p.consigne).slice(0, 40)) + (p.consigne.length > 40 ? '…' : '') + ' »' : hdentTxt(p) ? esc(hdentTxt(p)) : aDent(p.type) ? 'repli : ' + esc(affTxt((p.regles || {}).repli || 'STE')) : 'consigne, heures particulières') };
     if (tel && !og) {
       h += resume + '<div class="fi-liste">' + ONG.map(function (o) { return '<button class="fi-rub" data-pfong="' + o[0] + '"><span><b>' + o[1] + '</b><small>' + desc[o[0]] + '</small></span>' + ico('suiv', 18, 2.4) + '</button>'; }).join('') + '</div>';
       return h + '</div>';
@@ -2348,6 +2357,10 @@
   }
   function majPers(el) {
     var F = S.pf; if (!F) return;
+    if (el.dataset.hdn) {
+      var hz = el.dataset.hdn.split('|'), hl = (F.d.regles || {}).hdent || [], hx = hl[+hz[0]]; if (!hx) return;
+      hx[hz[1]] = hz[1] === 'd' ? (el.value ? +el.value : null) : hz[1] === 'de' ? hmNorm(el.value) || el.value || null : el.value || null; return;
+    }
     if (el.dataset.pff) {
       var k = el.dataset.pff, v = el.type === 'checkbox' ? el.checked : el.value;
       if (k === 'contrat_h') v = Math.max(0, nb(String(v).replace(',', '.')));
@@ -2526,6 +2539,10 @@
     if (!String(p.prenom || '').trim()) { toast('Le prénom est obligatoire'); return; }
     if (p.statut !== 'apprentie') p.ecole_jour = null;
     var o = { prenom: String(p.prenom).trim(), type: p.type, statut: p.statut, contrat_h: +p.contrat_h || 0, ecole_jour: p.ecole_jour || null, actif: !!p.actif, trame: p.trame || {}, regles: p.regles || {}, consigne: String(p.consigne || '').trim() || null };
+    if (o.regles.hdent) {
+      if (o.regles.hdent.some(function (x) { return !x.d || !/^\d{2}:\d{2}$/.test(x.de || ''); })) { toast('Heure d’arrivée selon le dentiste : choisissez le dentiste et l’heure'); return; }
+      if (!o.regles.hdent.length) { o.regles = Object.assign({}, o.regles); delete o.regles.hdent; }
+    }
     if (rppsCol(S.equipe) && !rppsOk(o, p.rpps)) return;
     if (pointagePret()) o.pointage = p._ptEssai ? true : !!p.pointage;   // un pointage à l'essai caché à ce compte n'est pas coupé par erreur
     if (F.id === 'new') o.ordre = S.equipe.reduce(function (m, x) { return Math.max(m, x.ordre || 0); }, 0) + 1;
@@ -4933,6 +4950,15 @@
     for (var j = 1; j <= 5; j++) { var x = (T[j] || {})[k]; if (x && x.a === aff && x.de) return { de: x.de, fi: x.fi }; }
     return { de: null, fi: null };
   }
+  // Heure d'arrivée particulière avec un dentiste (fiche › Règles) : regles.hdent = [{ d: id du dentiste, de: '09:30', du: 'AAAA-MM-JJ' }]
+  // S'applique au matin des cases calculées, à partir de la date « du » ; une case saisie à la main garde ses heures.
+  function arriveeAvec(p, aff, iso) {
+    if (!aff || aff.slice(0, 2) !== 'D:') return null;
+    var l = (p && p.regles || {}).hdent, b = null;
+    (Array.isArray(l) ? l : []).forEach(function (x) { if (x && 'D:' + x.d === aff && x.de && (!x.du || x.du <= iso) && (!b || (x.du || '') >= (b.du || ''))) b = x; });
+    return b ? b.de : null;
+  }
+  function hdentTxt(p) { return ((p.regles || {}).hdent || []).filter(function (x) { return x.d && x.de; }).map(function (x) { return affTxt('D:' + x.d) + ' : arrivée ' + ft(x.de); }).join(' · '); }
   // Règle d'or (rapport d'organisation § 5A) : quand le dentiste d'une assistante est absent, elle couvre d'abord
   // un dentiste présent sans assistante (en priorité ceux qui n'ont personne dans les semaines types ce jour-là,
   // comme Dr Angela le lundi et le jeudi), sinon elle bascule en Sté. Seulement pour les cases non saisies.
@@ -4963,6 +4989,7 @@
         if (n) pris['D:' + n.id] = 1;
       });
     });
+    ps.forEach(function (p) { var c = out[p.id].AM, hd = arriveeAvec(p, c.a, iso); if (hd && !(c.fi && c.fi <= hd)) c.de = hd; });
     return (JOUR_CACHE[iso] = out);
   }
   function caseCalc(p, iso, demi) { var o = jourCalc(iso)[p.id]; return o ? o[demi] : caseBase(p, iso, demi); }
@@ -6276,14 +6303,18 @@
     var K = S.pl.cas, x = el.dataset.plk.split('.');
     if (x[0] === 'J' && x[1] === 'h') { var vh = hLire(el.value); ['AM', 'PM'].forEach(function (d) { K[d].h = vh == null ? null : vh / 2; }); return; }
     if (x[0] === 'J') { ['AM', 'PM'].forEach(function (d) { majCase({ value: el.value, dataset: { plk: d + '.a' } }); }); return; }
-    var c = K[x[0]];
+    var c = K[x[0]], avA = c.a;
     if (x[1] === 'h') { c.h = hLire(el.value); return; }
     c[x[1]] = el.value || null;
     if (x[1] === 'a') c.h = null;
     if (x[1] === 'a') {
       if (!el.value || el.value === 'OFF' || ABS.indexOf(el.value) >= 0) { c.de = null; c.fi = null; }
       else if (horPoste(el.value) !== 'variable') { if (horPoste(el.value) === 'plages') S.lastPl = el.value; var pz = persById(K.eid); ['AM', 'PM'].forEach(function (dd) { var hz = horDemi(pz, el.value, dd === 'AM' ? 'am' : 'pm', jourSem(K.jour)); if (hz) { K[dd].a = el.value; K[dd].de = hz.de; K[dd].fi = hz.fi; K[dd].h = null; } }); }
-      else { var p = persById(K.eid), hd = horDemi(p, el.value, x[0] === 'AM' ? 'am' : 'pm', jourSem(K.jour)); if (hd) { c.de = hd.de; c.fi = hd.fi; } else if (!c.de) { var t = (((trameDe(p, K.jour) || {})[jourSem(K.jour)] || {})[x[0] === 'AM' ? 'am' : 'pm']) || {}; c.de = t.de || (x[0] === 'AM' ? '09:00' : '14:00'); c.fi = t.fi || (x[0] === 'AM' ? '13:00' : '19:00'); } }
+      else { var p = persById(K.eid), hd = horDemi(p, el.value, x[0] === 'AM' ? 'am' : 'pm', jourSem(K.jour)); if (hd) { c.de = hd.de; c.fi = hd.fi; } else if (!c.de) { var t = (((trameDe(p, K.jour) || {})[jourSem(K.jour)] || {})[x[0] === 'AM' ? 'am' : 'pm']) || {}; c.de = t.de || (x[0] === 'AM' ? '09:00' : '14:00'); c.fi = t.fi || (x[0] === 'AM' ? '13:00' : '19:00'); }
+        if (x[0] === 'AM' && !hd) {   // arrivée particulière avec ce dentiste ; en le quittant, on revient à l'heure habituelle
+          var ha = arriveeAvec(p, el.value, K.jour), hv = arriveeAvec(p, avA, K.jour);
+          if (ha) c.de = ha; else if (hv && c.de === hv) c.de = (((trameDe(p, K.jour) || {})[jourSem(K.jour)] || {}).am || {}).de || '09:00';
+        } }
     }
   }
   // « Appliquer à toute la semaine » : jours proposés (congés, arrêt, école, formation, fériés et jours non travaillés décochés d'office)
@@ -6621,7 +6652,7 @@
     var E = S.rgEdit, r = {};
     Array.prototype.forEach.call(document.querySelectorAll('[data-rgp]'), function (el) { var v = String(el.value).trim(); if (v !== '') r[el.dataset.rgp] = Math.max(0, nb(v.replace(',', '.'))); });
     var cons = $('rgcons').value.trim() || null, pe = persById(E.id);
-    if (pe && pe.regles) Object.keys(pe.regles).forEach(function (k) { if (k === 'repli' || k.indexOf('cp_') === 0) r[k] = pe.regles[k]; });
+    if (pe && pe.regles) Object.keys(pe.regles).forEach(function (k) { if (ABS.indexOf(k) < 0) r[k] = pe.regles[k]; });
     sb.from('equipe').update({ regles: r, consigne: cons }).eq('id', E.id).then(function (x) {
       if (x.error) throw x.error; S.rgEdit = null; toast('✔ Règles enregistrées'); chargerPlan();
     }).catch(function (e) { toast(msgErr(e)); });
@@ -9453,6 +9484,8 @@
     if (d.cgm0) { S.cgMois = dIso(new Date()).slice(0, 7); render(); return; }
     if (d.cgm) { var cx = (S.cgMois || dIso(new Date()).slice(0, 7)).split('-'), cdt = new Date(+cx[0], +cx[1] - 1 + (+d.cgm), 1); S.cgMois = cdt.getFullYear() + '-' + ('0' + (cdt.getMonth() + 1)).slice(-2); render(); return; }
     if (d.act === 'exouvre' && S.df) { S.df.exOuvert = !S.df.exOuvert; render(); return; }
+    if (d.act === 'hdnaj' && S.pf) { var rh = S.pf.d.regles = Object.assign({}, S.pf.d.regles || {}); rh.hdent = (rh.hdent || []).concat([{ d: null, de: null, du: dIso(new Date()) }]); render(); return; }
+    if (d.act === 'hdnsup' && S.pf) { var rs = S.pf.d.regles = Object.assign({}, S.pf.d.regles || {}); rs.hdent = (rs.hdent || []).filter(function (x, n) { return n !== +d.n; }); render(); return; }
     if (d.act === 'pfcompte' && S.pf) { var pr = S.pf.d.prenom || ''; S.eqNew = { identifiant: norm(pr).replace(/[^a-z0-9]/g, ''), nom: pr, role: 'assistante', cabinet: '', lierA: S.pf.id }; S.eqEdit = null; render(); return; }
     if (d.act === 'pfdelier' && S.pf) { var pfD = S.pf.id; demander('Détacher le compte de connexion ?', 'Le compte reste actif, il n’est simplement plus relié au planning.', 'Détacher').then(function (ok) { if (ok) lierCompte(pfD, null); }); return; }
     if (d.ndcal) { var ni = document.getElementById('nd-' + d.ndcal); if (ni) { try { if (ni.showPicker) ni.showPicker(); else { ni.focus(); ni.click(); } } catch (er) { ni.focus(); ni.click(); } } return; }
@@ -9635,7 +9668,7 @@
     else if (t.id === 'iq') { S.inv.q = t.value; S.inv.max = 80; render(); }
     else if (t.dataset && t.dataset.iq) { S.inv.d[t.dataset.iq] = t.value.trim(); ecrireBrouillon(); var b2 = document.querySelector('.bar'); if (b2) b2.outerHTML = vBarInv(); }
     else if (t.dataset && t.dataset.qte) { setQte(t.dataset.qte, t.value); var b = document.querySelector('.bar'); if (b) b.outerHTML = vBarSortie(); }
-    else if (t.dataset && (t.dataset.pff || t.dataset.tr) && S.pf && t.tagName !== 'SELECT' && t.type !== 'checkbox') majPers(t);
+    else if (t.dataset && (t.dataset.pff || t.dataset.tr || t.dataset.hdn) && S.pf && t.tagName !== 'SELECT' && t.type !== 'checkbox') majPers(t);
     else if (t.dataset && t.dataset.dff && S.df && t.type !== 'checkbox') S.df.d[t.dataset.dff] = t.value;
     else if (t.id === 'caint' && S.cAjout) S.cAjout.mot = t.value;
     else if (t.dataset && t.dataset.plk && S.pl && S.pl.cas && t.tagName !== 'SELECT') majCase(t);
@@ -9656,7 +9689,7 @@
     if (t.id === 'pfver' && S.pf) { var vv = versionsTrame({ id: S.pf.id }).filter(function (x) { return x.depuis === t.value; })[0]; if (vv) { S.pf.ver = t.value; S.pf.d.trame = JSON.parse(JSON.stringify(vv.trame || {})); render(); } return; }
     if (t.dataset && t.dataset.sugq) { S.sugQ[t.dataset.sugq] = t.value; render(); return; }
     if (t.dataset && t.dataset.hfx && S.pf) { majPers(t); render(); return; }
-    if (t.dataset && (t.dataset.pff || t.dataset.tr) && S.pf) { majPers(t); if (t.tagName === 'SELECT' || t.type === 'checkbox') render(); return; }
+    if (t.dataset && (t.dataset.pff || t.dataset.tr || t.dataset.hdn) && S.pf) { majPers(t); if (t.tagName === 'SELECT' || t.type === 'checkbox') render(); return; }
     if (t.dataset && t.dataset.dff && S.df) { S.df.d[t.dataset.dff] = t.type === 'checkbox' ? t.checked : t.value; if (t.type === 'checkbox') render(); return; }
     if (t.dataset && S.postesEd && t.dataset.pohor != null) { var ph = S.postesEd[+t.dataset.pohor]; ph.hor = t.value; if (t.value === 'plages' && !(ph.plages || []).length) ph.plages = [{ n: 'Plage 1', ad: '09:00', af: '13:00', pd: '14:00', pf: '17:00' }]; render(); return; }
     if (t.dataset && S.postesEd && t.dataset.pgv != null) { var xv = t.dataset.pgv.split('|'), gv = S.postesEd[+xv[0]].plages[+xv[1]]; gv[xv[2]] = t.value || null; return; }

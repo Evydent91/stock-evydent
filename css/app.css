@@ -1171,6 +1171,10 @@ button.pb-l:hover,button.pd-l:hover{background:var(--ivory)}
 .fi-pt > span{display:flex;flex-direction:column;gap:2px}
 .fi-lien{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:12px;border-radius:12px;background:#fbfaf6;border:1px solid var(--soft)}
 .fi-lien > span{display:flex;flex-direction:column}
+.fi-hdent{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}
+.fi-hdent label:first-child{grid-column:1/-1}
+.fi-hdaj{align-self:flex-start;justify-self:start}
+@media (min-width:600px){.fi-hdent{grid-template-columns:1.4fr 1fr 1.2fr auto}.fi-hdent label:first-child{grid-column:auto}}
 .fi-liste{flex:1 1 100%;display:flex;flex-direction:column;gap:10px}
 .fi-rub{display:flex;align-items:center;gap:12px;padding:14px;border:none;border-radius:16px;background:#fff;box-shadow:0 1px 3px rgba(31,42,51,.08);text-align:left;font:inherit;color:var(--ink);min-height:60px;cursor:pointer}
 .fi-rub > span{flex:1;display:flex;flex-direction:column;gap:2px}.fi-rub b{font-size:16px}.fi-rub small{font-size:14px;color:var(--mute)}

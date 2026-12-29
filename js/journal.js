@@ -1,7 +1,12 @@
 // Journal des versions (affiché dans Plus, pour la référente et la responsable).
 // Types : Majeure (changement profond), Mineure (nouvelle fonction), Correctif (réparation).
 // c = changements visibles ; x = opérations sur les données (pour la responsable).
-window.JOURNAL = [{v:"2.4.23",t:"Correctif",n:"« Mon planning » sur téléphone = exactement le planning de l’ordinateur",d:"16 décembre 2026",
+window.JOURNAL = [{v:"2.4.24",t:"Mineure",n:"Planning : heure d’arrivée selon le dentiste",d:"29 décembre 2026",
+c:["Fiche d’une personne de l’équipe, onglet « Règles et consigne » : nouvelle partie « Heure d’arrivée selon le dentiste ». On choisit le dentiste, l’heure de début et la date de départ de la règle (ex. avec Dr Eyal, commence à 9h30).",
+"Le planning, les heures de la semaine, le reliquat, le pointage et « Mon planning » sur téléphone suivent la règle, y compris un jour en plus du dentiste ou un remplacement. Les semaines avant la date de départ ne changent pas ; une case saisie à la main garde ses heures.",
+"Dans une case du planning, choisir ce dentiste le matin propose directement la bonne heure d’arrivée.",
+"Correction : modifier les heures ou la consigne d’une personne dans Réglages › Règles des heures effaçait ses horaires fixes par poste et son réglage « pointage à l’essai ». Ils sont maintenant conservés."]},
+{v:"2.4.23",t:"Correctif",n:"« Mon planning » sur téléphone = exactement le planning de l’ordinateur",d:"16 décembre 2026",
 c:["« Mon planning » sur le téléphone d’une assistante faisait son propre calcul avec une partie seulement des informations : il ne connaissait ni les jours en plus des dentistes, ni leurs absences, ni les cases des collègues. Un jour en plus de son dentiste attitré, l’assistante pouvait voir sa semaine type ou son poste de repli (ex. « Admin ortho ») alors que l’ordinateur la mettait avec son dentiste.",
 "Le téléphone reçoit maintenant les mêmes informations que le planning de l’ordinateur (semaines types, jours off, cases saisies, congés acceptés de l’équipe et des dentistes, jours de présence et jours en plus des dentistes) et fait exactement le même calcul : poste, dentiste, horaires, congés, fériés et heures de la semaine sont identiques.",
 "Confidentialité : sur les collègues, le téléphone ne reçoit ni prénom, ni motif d’absence (une absence est juste « absent »), ni heures, ni règles."],
