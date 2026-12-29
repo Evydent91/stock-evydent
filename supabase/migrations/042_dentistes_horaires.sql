@@ -3,7 +3,8 @@
 -- Suppose : 001 à 041 déjà appliquées.
 --  1. dentistes.horaires : { "1": { "ad": "09:00", "af": "13:00", "pd": "14:00", "pf": "19:00" }, … } (1 = lundi … 5 = vendredi).
 --     Vide = heures non renseignées (la personne placée avec ce dentiste garde les siennes).
---  2. mon_planning_donnees : renvoie aussi ces heures, pour que « Mon planning » du téléphone calcule comme l'ordinateur.
+--  2. mon_planning_donnees : renvoie aussi ces heures, et pour les collègues les jours « joker » et l'heure
+--     d'arrivée selon le dentiste, pour que « Mon planning » du téléphone calcule comme l'ordinateur.
 -- Rejouable : oui. Non destructive.
 -- =====================================================================
 alter table public.dentistes add column if not exists horaires jsonb not null default '{}'::jsonb;
@@ -20,7 +21,7 @@ begin
     'moi', v_moi,
     'equipe', coalesce((select jsonb_agg(jsonb_build_object(
         'id', e.id, 'type', e.type, 'statut', e.statut, 'actif', e.actif, 'ordre', e.ordre, 'trame', e.trame, 'offs', e.offs,
-        'regles', case when e.id = v_moi then e.regles else jsonb_strip_nulls(jsonb_build_object('repli', e.regles->'repli')) end))
+        'regles', case when e.id = v_moi then e.regles else jsonb_strip_nulls(jsonb_build_object('repli', e.regles->'repli', 'joker', e.regles->'joker', 'hdent', e.regles->'hdent')) end))
       from public.equipe e where e.actif), '[]'::jsonb),
     'trames', coalesce((select jsonb_agg(jsonb_build_object('equipe_id', t.equipe_id, 'depuis', t.depuis, 'trame', t.trame) order by t.depuis)
       from public.equipe_trames t join public.equipe e on e.id = t.equipe_id and e.actif), '[]'::jsonb),

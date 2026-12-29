@@ -908,6 +908,8 @@ button.hr-l:hover{background:var(--ivory)}
 .h-djl{gap:10px;flex-wrap:wrap}
 .h-dep{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute);flex:none}
 .h-dep .in{width:118px;height:42px;padding:0 8px}
+.pl-rl{display:block;font-weight:600}
+.pl-rl.ko{color:#8a3b12;font-weight:700}
 .h-dhor{flex:1 0 100%;display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px;align-items:center}
 .h-dhor .in{min-width:0;height:42px;padding:0 8px;margin:0;text-align:center}
 @media (min-width:900px){.h-dhor{grid-template-columns:auto 100px auto 100px auto 100px auto 100px;justify-content:start}}
