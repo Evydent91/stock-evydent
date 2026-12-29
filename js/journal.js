@@ -1,12 +1,12 @@
 // Journal des versions (affiché dans Plus, pour la référente et la responsable).
 // Types : Majeure (changement profond), Mineure (nouvelle fonction), Correctif (réparation).
 // c = changements visibles ; x = opérations sur les données (pour la responsable).
-window.JOURNAL = [{v:"2.4.26",t:"Mineure",n:"Planning : d’abord les dentistes seuls, la Sté ensuite ; heures habituelles des dentistes, relais",d:"29 décembre 2026",
+window.JOURNAL = [{v:"2.4.27",t:"Mineure",n:"Planning : d’abord les dentistes seuls, la Sté ensuite ; heures habituelles des dentistes, relais",d:"29 décembre 2026",
 c:["Une personne prévue en Sté est maintenant placée avec un dentiste présent qui n’a pas d’assistante. Elle ne va en Sté que si tous les dentistes sont en binôme. La case indique « au lieu de la Sté ». (Une personne dont le dentiste est absent couvrait déjà d’abord un dentiste seul.)",
 "Une case saisie à la main, l’école, les congés et les postes Admin (sauf jour « joker ») ne sont jamais déplacés. La règle s’applique aux semaines à partir du 4 janvier 2027 : les semaines et les reliquats d’avant ne changent pas.",
 "Fiche d’un dentiste, onglet « Jours et assistance » : heures habituelles du matin et de l’après-midi, jour par jour, avec un bouton pour copier sur les autres jours.",
 "La personne qui remplace auprès d’un dentiste garde ses heures si elles couvrent la journée du dentiste, sinon elle prend celles du dentiste ; elles sont aussi proposées quand on choisit ce dentiste dans une case du planning ou dans une semaine type. Sans heures renseignées, rien ne change.",
-"Relais : quand un dentiste commence avant l’arrivée de son assistante ou finit après son départ, le planning propose quelqu’un de déjà présent dont le dentiste n’a pas commencé ou a fini (sinon une personne en Sté). C’est écrit dans sa case, dans la ligne « Dentistes seuls » et dans « Mon planning ». Les heures de personne ne changent.",
+"Relais : quand un dentiste commence avant l’arrivée de son assistante ou finit après son départ, le planning propose quelqu’un de déjà présent dont le dentiste n’a pas commencé ou a fini (sinon une personne en Sté). Le soir, il doit lui rester au moins 30 min pour finir son propre cabinet. C’est écrit dans sa case, dans la ligne « Dentistes seuls » et dans « Mon planning ». Les heures de personne ne changent.",
 "Fiche d’une personne, onglet « Règles et consigne » : jours « Joker ». Ces jours-là, elle quitte son poste (ex. Admin) pour un dentiste qui n’a personne ; sinon elle y reste.",
 "Correction : un dentiste qui part plus tôt et que son assistante accompagne jusqu’à son départ n’est plus considéré comme seul l’après-midi."],
 x:["Mise à jour 042 de la base (042_dentistes_horaires.sql) : colonne « horaires » sur la table dentistes, et « Mon planning » du téléphone reçoit ces heures. Passée sur la base de test le 29 décembre 2026."]},

@@ -5010,7 +5010,9 @@
     var libre = function (p, t) {   // 0 = non ; 2 = son dentiste n'est pas au fauteuil ; 1 = en Sté
       var c = ef[p.id][t.k]; if (!c.a || !c.de || !c.fi || c.de > t.de || c.fi < t.fi) return 0;
       if (c.a === 'STE') return 1; if (c.a.slice(0, 2) !== 'D:' || c.a === 'D:' + t.d.id) return 0;
-      var h = dentHor(dentById(c.a.slice(2)), j, t.k === 'AM' ? 'am' : 'pm'); return h && (t.k === 'AM' ? h.de >= t.fi : h.fi <= t.de) ? 2 : 0;
+      var h = dentHor(dentById(c.a.slice(2)), j, t.k === 'AM' ? 'am' : 'pm'); if (!h || !(t.k === 'AM' ? h.de >= t.fi : h.fi <= t.de)) return 0;
+      // le soir, il doit lui rester au moins 30 min pour finir son propre cabinet (temps après le départ de son dentiste, moins le relais)
+      return t.k === 'PM' && (enMin(c.fi) - enMin(h.fi)) - (enMin(t.fi) - enMin(t.de)) < 30 ? 0 : 2;
     };
     l.forEach(function (t) {
       var best = null, bn = 0; ps.forEach(function (p) {
