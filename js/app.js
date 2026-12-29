@@ -1450,7 +1450,7 @@
       var cpt = {}; (S.profils || []).forEach(function (x) { cpt[x.id] = { identifiant: x.identifiant, nom: x.nom, role: x.role }; });
       var F = { v: 1, source: (window.CONFIG && CONFIG.env) || '?', exporte_le: new Date().toISOString(), version: (window.CONFIG && CONFIG.version) || '',
         parametres: (r[0].data || []).filter(function (x) { return x.cle !== 'interim_semaines' || X.pl; }),
-        dentistes: de.map(function (d) { return { id: d.id, prenom: d.prenom, actif: d.actif, jours: d.jours || {}, note: d.note || null, ordre: d.ordre, extra: d.extra || [], present_du: d.present_du || null, present_au: d.present_au || null }; }),
+        dentistes: de.map(function (d) { return { id: d.id, prenom: d.prenom, actif: d.actif, jours: d.jours || {}, note: d.note || null, ordre: d.ordre, extra: d.extra || [], horaires: d.horaires || null, present_du: d.present_du || null, present_au: d.present_au || null }; }),
         equipe: eq.map(function (p) { return { id: p.id, prenom: p.prenom, type: p.type, statut: p.statut, contrat_h: p.contrat_h, ecole_jour: p.ecole_jour, actif: p.actif, trame: p.trame || {}, consigne: p.consigne || null, regles: p.regles || {}, ordre: p.ordre, offs: p.offs || [], pointage: !!p.pointage, compte: p.profil_id && cpt[p.profil_id] ? cpt[p.profil_id] : null }; }),
         trames: (r[3].data || []).filter(function (t) { return ids[t.equipe_id]; }),
         conges: (r[1].data || []).filter(function (c) { return c.equipe_id ? ids[c.equipe_id] : dids[c.dentiste_id]; }).map(function (c) { return { equipe_id: c.equipe_id, dentiste_id: c.dentiste_id, du: c.du, au: c.au, type: c.type, statut: c.statut, mot: c.mot || null, reponse: c.reponse || null, demande_par: c.demande_par && cpt[c.demande_par] ? cpt[c.demande_par].identifiant : null, traite_par: c.traite_par && cpt[c.traite_par] ? cpt[c.traite_par].identifiant : null, traite_le: c.traite_le || null, cree_le: c.cree_le || null }; }),
@@ -1517,6 +1517,7 @@
         var d = F.dentistes[i], od = { prenom: d.prenom, actif: d.actif, jours: d.jours, note: d.note, ordre: d.ordre, extra: d.extra || [] };
         if (d.present_du || d.present_au) { od.present_du = d.present_du; od.present_au = d.present_au; }
         if (d.rpps && rppsCol(S.dentistes)) od.rpps = d.rpps;
+        if (d.horaires && horCol()) od.horaires = d.horaires;
         var rd = I.dent[d.id] ? await sb.from('dentistes').update(od).eq('id', I.dent[d.id]).select().single() : await sb.from('dentistes').insert(od).select().single();
         if (rd.error) throw rd.error; md[d.id] = rd.data.id;
       }
@@ -2378,7 +2379,8 @@
       if (p[2] === 'a') {
         if (!el.value || el.value === 'OFF') { delete c.de; delete c.fi; if (!el.value) delete j[p[1]]; }
         else if (horPoste(el.value) !== 'variable') { if (horPoste(el.value) === 'plages') S.lastPl = el.value; ['am', 'pm'].forEach(function (k) { var hk = horDemi(F.d, el.value, k, +p[0]); if (hk) { j[k] = { a: el.value, de: hk.de, fi: hk.fi }; } }); }
-        else { var hd = horDemi(F.d, el.value, p[1]); if (hd) { c.de = hd.de; c.fi = hd.fi; } else if (!c.de) { c.de = p[1] === 'am' ? '09:00' : '14:00'; c.fi = p[1] === 'am' ? '13:00' : '19:00'; } }
+        else { var hd = horDemi(F.d, el.value, p[1]); if (hd) { c.de = hd.de; c.fi = hd.fi; } else if (!c.de) { c.de = p[1] === 'am' ? '09:00' : '14:00'; c.fi = p[1] === 'am' ? '13:00' : '19:00'; }
+          var dz = !hd && el.value.slice(0, 2) === 'D:' ? dentHor(dentById(el.value.slice(2)), +p[0], p[1]) : null; if (dz) { c.de = dz.de; c.fi = dz.fi; } }
       }
     } else if (el.dataset.hfx) {
       var xf = el.dataset.hfx.split('|'), rgf = F.d.regles = Object.assign({}, F.d.regles || {}), hf = rgf.hfixe = Object.assign({}, rgf.hfixe || {}), f = hf[xf[0]] = JSON.parse(JSON.stringify(fixeDe(F.d, xf[0])));
@@ -2640,8 +2642,12 @@
       return '<div class="a-liste">' + (l.length ? l.map(function (j) {
         var pres = d.jours && d.jours[j], dep = typeof pres === 'string' ? pres : '';
         return '<div class="a-li h-djl"><span class="a-it-n"><b>' + JOURS[j] + '</b>' + (as[j] ? '<span>' + as[j].map(esc).join(', ') + '</span>' : '<span class="warn">personne pour l’assister</span>') + '</span>'
-          + (pres ? '<label class="h-dep"><span>Départ anticipé</span><input class="in" ' + HM + ' data-ddep="' + j + '" value="' + esc(dep) + '" aria-label="Départ anticipé le ' + JOURS[j].toLowerCase() + ' (vide = heure normale)"></label>' : '<span class="mu">ne vient pas</span>') + '</div>';
-      }).join('') : '<p class="a-vide">Choisissez ses jours de présence dans « Infos ».</p>') + '</div><p class="a-aide">Départ anticipé : laissez vide s’il finit à l’heure habituelle. Il s’affiche dans le planning sur la case de la personne qui l’assiste, qui garde ses horaires. Pour changer qui l’assiste, modifiez la semaine type de cette personne (menu Équipe, sa fiche).</p>' + blocExtra(d);
+          + (pres ? '<label class="h-dep"><span>Départ anticipé</span><input class="in" ' + HM + ' data-ddep="' + j + '" value="' + esc(dep) + '" aria-label="Départ anticipé le ' + JOURS[j].toLowerCase() + ' (vide = heure normale)"></label>' : '<span class="mu">ne vient pas</span>')
+          + (pres && horCol() ? (function () {
+            var z = (d.horaires || {})[j] || {}, ch = function (c, t) { return '<input class="in" ' + HM + ' data-dhor="' + j + '|' + c + '" value="' + esc(hm(z[c]) || '') + '" aria-label="' + t + ' le ' + JOURS[j].toLowerCase() + '">'; };
+            return '<div class="h-dhor"><span class="mu">Matin</span>' + ch('ad', 'Début du matin') + '<span>–</span>' + ch('af', 'Fin du matin') + '<span class="mu">Après-midi</span>' + ch('pd', 'Début de l’après-midi') + '<span>–</span>' + ch('pf', 'Fin de l’après-midi') + '</div>';
+          })() : '') + '</div>';
+      }).join('') : '<p class="a-vide">Choisissez ses jours de présence dans « Infos ».</p>') + '</div>' + (horCol() && l.length > 1 ? '<button class="btn l sm" data-act="dhcopie" style="align-self:flex-start">Copier les heures du premier jour rempli sur les autres jours</button>' : '') + (horCol() ? '<p class="a-aide">Heures habituelles : elles servent quand quelqu’un remplace l’assistante de ce dentiste (planning automatique) et sont proposées quand on choisit ce dentiste dans une case du planning ou dans une semaine type. Les semaines types déjà remplies ne changent pas.</p>' : '') + '<p class="a-aide">Départ anticipé : laissez vide s’il finit à l’heure habituelle. Il s’affiche dans le planning sur la case de la personne qui l’assiste, qui garde ses horaires. Pour changer qui l’assiste, modifiez la semaine type de cette personne (menu Équipe, sa fiche).</p>' + blocExtra(d);
     };
     R.absences = function () { return nouv ? avant : '<h3 class="fi-h3">Congés</h3>' + blocConges(true, F.id, d) + '<h3 class="fi-h3">Formations</h3>' + blocConges(true, F.id, d, true); };
     R.formations = function () { return vDFForm(d, F); };
@@ -3313,6 +3319,15 @@
     if (!String(d.prenom || '').trim()) { toast('Le prénom est obligatoire'); return; }
     var o = { prenom: String(d.prenom).trim().replace(/^Dr\.?\s+/i, ''), jours: d.jours || {}, note: String(d.note || '').trim() || null, actif: !!d.actif };
     if ('present_du' in d || 'present_au' in d) { o.present_du = d.present_du ? String(d.present_du).slice(0, 10) : null; o.present_au = d.present_au ? String(d.present_au).slice(0, 10) : null; if (o.present_du && o.present_au && o.present_au < o.present_du) { toast('La date « jusqu’au » est avant la date d’arrivée'); return; } }
+    if (horCol()) {
+      var H2 = {}, pb = null;
+      [1, 2, 3, 4, 5].forEach(function (j) {
+        var z = (d.horaires || {})[j] || {}, q = {}, n = 0; ['ad', 'af', 'pd', 'pf'].forEach(function (c) { var v = hmNorm(z[c]); if (v) { q[c] = v; n++; } else if (v == null) pb = pb || j; });
+        if (!n) return; H2[j] = q; if (!!q.ad !== !!q.af || !!q.pd !== !!q.pf || (q.ad && q.af <= q.ad) || (q.pd && q.pf <= q.pd)) pb = pb || j;
+      });
+      if (pb) { toast('Heures du ' + JOURS[pb].toLowerCase() + ' à vérifier : début et fin, dans l’ordre'); return; }
+      o.horaires = H2;
+    }
     if (occColonne()) o.cabinet = d.cabinet ? +d.cabinet : null;
     if (rppsCol(S.dentistes) && !rppsOk(o, d.rpps)) return;
     if (F.id === 'new') o.ordre = S.dentistes.reduce(function (m, x) { return Math.max(m, x.ordre || 0); }, 0) + 1;
@@ -4962,6 +4977,19 @@
   // Règle d'or (rapport d'organisation § 5A) : quand le dentiste d'une assistante est absent, elle couvre d'abord
   // un dentiste présent sans assistante (en priorité ceux qui n'ont personne dans les semaines types ce jour-là,
   // comme Dr Angela le lundi et le jeudi), sinon elle bascule en Sté. Seulement pour les cases non saisies.
+  // Depuis la version 2.4.25 (semaines à partir de SEULS_DU, pour ne pas changer les reliquats passés) :
+  //  - une personne prévue en Sté par sa semaine type va aussi avec un dentiste présent sans assistante ; la Sté seulement si tous sont en binôme ;
+  //  - la personne placée en remplacement prend les heures habituelles du dentiste (dentistes.horaires, mise à jour 042) si elles sont renseignées.
+  var SEULS_DU = '2027-01-04';
+  // Heures habituelles d'un dentiste un jour de semaine (j = 1 à 5, k = am | pm) ; départ anticipé pris en compte
+  function dentHor(d, j, k) {
+    var H = d && d.horaires || {}, h = H[j]; if (!h && !(d && d.jours && d.jours[j])) { var j1 = [1, 2, 3, 4, 5].filter(function (x) { return H[x]; })[0]; h = H[j1]; }
+    if (!h) return null;
+    var de = hm(k === 'am' ? h.ad : h.pd), fi = hm(k === 'am' ? h.af : h.pf), hd = d.jours && d.jours[j]; hd = typeof hd === 'string' && hd ? hm(hd) : null;
+    if (hd && fi && hd < fi) fi = hd;
+    return de && fi && fi > de ? { de: de, fi: fi } : null;
+  }
+  function horCol() { return (S.dentistes || []).some(function (d) { return 'horaires' in d; }); }
   var JOUR_CACHE = {};
   // Jour en plus (ponctuel) : seulement un jour où le dentiste ne vient pas d'habitude
   function dentExtra(d, iso) { return !!(d && Array.isArray(d.extra) && d.extra.indexOf(iso) >= 0 && !(d.jours && d.jours[jourSem(iso)])); }
@@ -4978,16 +5006,33 @@
         if (a && a.slice(0, 2) === 'D:') pris[a] = 1;
         var t = ((trameDe(p, iso) || {})[j] || {})[k]; if (t && t.a && t.a.slice(0, 2) === 'D:') trameA[t.a] = 1;
       });
+      var neuf = iso >= SEULS_DU;
+      // Départ anticipé : l'après-midi, le dentiste n'est pas « seul » s'il est déjà parti ou si quelqu'un reste avec lui jusqu'à son départ
+      if (neuf && demi === 'PM') (S.dentistes || []).forEach(function (d) {
+        var hd = d.jours && d.jours[j]; hd = typeof hd === 'string' && hd ? hm(hd) : null; if (!hd) return;
+        if (hd <= '14:00' || ps.some(function (p) { var ra = caseRow(p, iso, 'AM'), a = ra ? ra.aff : out[p.id].AM.a, fi = ra ? hm(ra.fin) : out[p.id].AM.fi; return a === 'D:' + d.id && fi && fi >= hd; })) pris['D:' + d.id] = 1;
+      });
       var libres = (S.dentistes || []).filter(function (d) { return dentPresent(d, iso) && !pris['D:' + d.id]; })
         .sort(function (a, b) { return (trameA['D:' + a.id] ? 1 : 0) - (trameA['D:' + b.id] ? 1 : 0) || (a.ordre - b.ordre); });
       // Les apprenties couvrent d'abord les dentistes seuls ; sinon chacune va à son poste de repli (fiche, Sté par défaut)
-      ps.slice().sort(function (a, b) { return (a.statut === 'apprentie' ? 0 : 1) - (b.statut === 'apprentie' ? 0 : 1); }).forEach(function (p) {
+      var parApp = ps.slice().sort(function (a, b) { return (a.statut === 'apprentie' ? 0 : 1) - (b.statut === 'apprentie' ? 0 : 1); });
+      parApp.forEach(function (p) {
         if (caseRow(p, iso, demi)) return;
         var c = out[p.id][demi]; if (!c.a || c.a.slice(0, 2) !== 'D:' || dentPresent(dentById(c.a.slice(2)), iso)) return;
-        var n = libres.shift();
-        out[p.id][demi] = { a: n ? 'D:' + n.id : ((p.regles || {}).repli || 'STE'), de: c.de, fi: c.fi, v: 1, r: c.a };
-        if (n) pris['D:' + n.id] = 1;
+        placer(p, c, c.a);
       });
+      // Tous les autres sont servis : quelqu'un prévu en Sté va avec un dentiste encore seul
+      if (neuf) parApp.forEach(function (p) {
+        var c = out[p.id][demi]; if (!libres.length || c.a !== 'STE' || c.r || !aDent(p.type) || caseRow(p, iso, demi)) return;
+        placer(p, c, 'STE');
+      });
+      function placer(p, c, de0) {
+        var i = 0; if (demi === 'PM') libres.forEach(function (d, x) { if (String(d.id) === String(out[p.id].AM.m)) i = x; });   // garder le même dentiste que le matin
+        var n = libres.splice(i, 1)[0], hz = n && neuf ? dentHor(n, j, k) : null, de = c.de, fi = c.fi;
+        if (hz) { var seulMatin = demi === 'AM' && out[p.id].PM.a === 'OFF' && c.fi > hz.fi; de = hz.de; if (!seulMatin) fi = hz.fi; }
+        out[p.id][demi] = { a: n ? 'D:' + n.id : ((p.regles || {}).repli || 'STE'), de: de, fi: fi, v: 1, r: de0, m: n ? n.id : null };
+        if (n) pris['D:' + n.id] = 1;
+      }
     });
     ps.forEach(function (p) { var c = out[p.id].AM, hd = arriveeAvec(p, c.a, iso); if (hd && !(c.fi && c.fi <= hd)) c.de = hd; });
     return (JOUR_CACHE[iso] = out);
@@ -6113,7 +6158,7 @@
     }
     var rg = am.r || pm.r, dpt = pm.a && pm.a.slice(0, 2) === 'D:' ? dentById(pm.a.slice(2)) : am.a && am.a.slice(0, 2) === 'D:' && pm.a === 'OFF' ? dentById(am.a.slice(2)) : null, hd = dpt && dpt.jours && dpt.jours[jourSem(iso)];
     if (typeof hd === 'string' && hd) h += '<small class="pl-r dep">Dr ' + esc(dpt.prenom) + ' part à ' + ft(hd) + '</small>';
-    if (rg) { cls += ' reg'; h += '<small class="pl-r">' + esc(affTxt(rg)) + ' absent</small>'; }
+    if (rg) { cls += ' reg'; h += '<small class="pl-r">' + (rg === 'STE' ? 'au lieu de la Sté' : esc(affTxt(rg)) + ' absent') + '</small>'; }
     if (S.plVoirPt) h += badgePt(p, iso);
     var cac = congeLe(p.id, iso);
     if (cac && cac.annul_demande) { cls += ' cg-at'; h += '<small class="pl-at">' + ico('attente', 13, 2.4) + 'Annulation demandée</small>'; }
@@ -6279,7 +6324,7 @@
     var fe = ferie(iso);
     return '<div class="pl-modal" role="dialog" aria-modal="true" aria-label="' + esc(p.prenom) + '"><button class="pl-fond" data-act="plfermer" aria-label="Fermer"></button><div class="pl-fen">'
       + '<div class="pl-ft"><span class="a-av p">' + initiale(p.prenom) + '</span><div><b>' + esc(p.prenom) + '</b><span class="mu">' + JOURS[jourSem(iso)] + ' ' + dateCourte(iso) + (fe ? ' · ' + fe : '') + '</span></div><button class="h-rond gris" data-act="plfermer" aria-label="Fermer">' + ico('croix', 20, 2.4) + '</button></div>'
-      + (K.r ? '<p class="pl-regle"><b>Règle d’or :</b> ' + esc(affTxt(K.r)) + ' est absent ce jour-là ; proposition : ' + esc(nomAff(K.AM.a)) + (K.PM.a !== K.AM.a ? ' / ' + esc(nomAff(K.PM.a)) : '') + '. Enregistrez pour confirmer ou changez.</p>' : '')
+      + (K.r === 'STE' ? '<p class="pl-regle"><b>Dentiste seul :</b> ' + esc([K.AM.a, K.PM.a].filter(function (a, i, l) { return a && a.slice(0, 2) === 'D:' && l.indexOf(a) === i; }).map(affTxt).join(' et ')) + ' n’a personne ce jour-là ; proposition : l’assister au lieu de la Sté. Enregistrez pour confirmer ou changez.</p>' : K.r ? '<p class="pl-regle"><b>Règle d’or :</b> ' + esc(affTxt(K.r)) + ' est absent ce jour-là ; proposition : ' + esc(nomAff(K.AM.a)) + (K.PM.a !== K.AM.a ? ' / ' + esc(nomAff(K.PM.a)) : '') + '. Enregistrez pour confirmer ou changez.</p>' : '')
       + (p.consigne ? '<p class="pl-consigne"><b>Consigne :</b> « ' + esc(p.consigne) + ' »</p>' : '')
       + '<label class="pl-jc"><span><b>Journée complète</b><small>même dentiste ou poste le matin et l’après-midi</small></span><input type="checkbox" role="switch" class="h-sw" data-pljc="1"' + (K.jc ? ' checked' : '') + ' aria-label="Journée complète"></label>'
       + (K.jc ? '<div class="pl-cd"><span class="h-dl">Journée</span><select class="in" data-plk="J.a">' + optAffPl(K.AM.a, !aDent(p.type)) + '</select>'
@@ -6311,9 +6356,11 @@
       if (!el.value || el.value === 'OFF' || ABS.indexOf(el.value) >= 0) { c.de = null; c.fi = null; }
       else if (horPoste(el.value) !== 'variable') { if (horPoste(el.value) === 'plages') S.lastPl = el.value; var pz = persById(K.eid); ['AM', 'PM'].forEach(function (dd) { var hz = horDemi(pz, el.value, dd === 'AM' ? 'am' : 'pm', jourSem(K.jour)); if (hz) { K[dd].a = el.value; K[dd].de = hz.de; K[dd].fi = hz.fi; K[dd].h = null; } }); }
       else { var p = persById(K.eid), hd = horDemi(p, el.value, x[0] === 'AM' ? 'am' : 'pm', jourSem(K.jour)); if (hd) { c.de = hd.de; c.fi = hd.fi; } else if (!c.de) { var t = (((trameDe(p, K.jour) || {})[jourSem(K.jour)] || {})[x[0] === 'AM' ? 'am' : 'pm']) || {}; c.de = t.de || (x[0] === 'AM' ? '09:00' : '14:00'); c.fi = t.fi || (x[0] === 'AM' ? '13:00' : '19:00'); }
+        var dz = !hd && el.value.slice(0, 2) === 'D:' && el.value !== avA ? dentHor(dentById(el.value.slice(2)), jourSem(K.jour), x[0] === 'AM' ? 'am' : 'pm') : null;
+        if (dz) { c.de = dz.de; c.fi = dz.fi; }
         if (x[0] === 'AM' && !hd) {   // arrivée particulière avec ce dentiste ; en le quittant, on revient à l'heure habituelle
           var ha = arriveeAvec(p, el.value, K.jour), hv = arriveeAvec(p, avA, K.jour);
-          if (ha) c.de = ha; else if (hv && c.de === hv) c.de = (((trameDe(p, K.jour) || {})[jourSem(K.jour)] || {}).am || {}).de || '09:00';
+          if (ha) c.de = ha; else if (!dz && hv && c.de === hv) c.de = (((trameDe(p, K.jour) || {})[jourSem(K.jour)] || {}).am || {}).de || '09:00';
         } }
     }
   }
@@ -6685,7 +6732,7 @@
       // Base sans la mise à jour 041 : calcul avec ce que l'assistante peut lire
       Promise.all([
         toutLire('planning', '*', function (q) { return q.eq('equipe_id', S.moiEq.id).gte('jour', de).lte('jour', a); }),
-        sb.from('dentistes').select('id,prenom,actif,jours,ordre,extra,present_du,present_au')
+        sb.from('dentistes').select('*')
       ]).then(function (r) {
         var o = {}; r[0].forEach(function (x) { o[cleCase(x.equipe_id, String(x.jour).slice(0, 10), x.demi)] = x; });
         P.rows = o; P.de = de; P.a = a; P.charge = false; P.ctx = null; if (!r[1].error) S.dentistes = r[1].data; S.conges = S.mesConges || []; render();
@@ -9477,6 +9524,7 @@
     if (d.act === 'dfnew') return ouvrirDent('new');
     if (d.act === 'pfsave') return sauverPers();
     if (d.act === 'dfsave') return sauverDent();
+    if (d.act === 'dhcopie' && S.df) { var Hc = S.df.d.horaires = S.df.d.horaires || {}, jc = [1, 2, 3, 4, 5].filter(function (j) { return S.df.d.jours && S.df.d.jours[j]; }), j0 = jc.filter(function (j) { return Hc[j] && Object.keys(Hc[j]).length; })[0]; if (!j0) { toast('Remplissez d’abord les heures d’un jour'); return; } jc.forEach(function (j) { if (j !== j0) Hc[j] = Object.assign({}, Hc[j0]); }); render(); toast('Heures copiées · pensez à enregistrer'); return; }
     if (d.act === 'rppsexp') return exporterRpps();
     if (d.dextra) return basculerExtra(d.dextra);
     if (d.djour && S.df) { var dj = S.df.d.jours = S.df.d.jours || {}; if (dj[d.djour]) delete dj[d.djour]; else dj[d.djour] = true; render(); return; }
@@ -9695,6 +9743,7 @@
     if (t.dataset && S.postesEd && t.dataset.pgv != null) { var xv = t.dataset.pgv.split('|'), gv = S.postesEd[+xv[0]].plages[+xv[1]]; gv[xv[2]] = t.value || null; return; }
     if (t.dataset && S.postesEd && (t.dataset.pon != null || t.dataset.poxl != null || t.dataset.poc != null)) { var pe = S.postesEd[+(t.dataset.pon || t.dataset.poxl || t.dataset.poc)]; if (t.dataset.pon != null) pe.n = t.value.trim() || pe.n; else if (t.dataset.poxl != null) pe.xl = t.value.trim(); else pe.coul = t.value.replace('#', '').toUpperCase(); return; }
     if (t.dataset && S.typesEd && (t.dataset.typl != null || t.dataset.tyco != null || t.dataset.tyde != null)) { var te = S.typesEd[+(t.dataset.typl || t.dataset.tyco || t.dataset.tyde)]; if (t.dataset.typl != null) te.planning = t.checked; else if (t.dataset.tyco != null) te.contrat = t.checked; else te.dentiste = t.checked; return; }
+    if (t.dataset && t.dataset.dhor && S.df) { var xh = t.dataset.dhor.split('|'), zh = S.df.d.horaires = S.df.d.horaires || {}, qh = zh[xh[0]] = zh[xh[0]] || {}; if (t.value) qh[xh[1]] = hmNorm(t.value) || t.value; else delete qh[xh[1]]; return; }
     if (t.dataset && t.dataset.ddep && S.df) { var jj = S.df.d.jours = S.df.d.jours || {}; jj[t.dataset.ddep] = t.value ? t.value : true; render(); return; }
     if ((t.id === 'ptlogdu' || t.id === 'ptlogau') && S.ptLog) { S.ptLog[t.id === 'ptlogdu' ? 'du' : 'au'] = t.value; chargerJournalPt(); return; }
     if (t.id === 'ptlogqui' && S.ptLog) { S.ptLog.qui = t.value; render(); return; }

@@ -1,7 +1,14 @@
 // Journal des versions (affiché dans Plus, pour la référente et la responsable).
 // Types : Majeure (changement profond), Mineure (nouvelle fonction), Correctif (réparation).
 // c = changements visibles ; x = opérations sur les données (pour la responsable).
-window.JOURNAL = [{v:"2.4.24",t:"Mineure",n:"Planning : heure d’arrivée selon le dentiste",d:"29 décembre 2026",
+window.JOURNAL = [{v:"2.4.25",t:"Mineure",n:"Planning : d’abord les dentistes seuls, la Sté ensuite ; heures habituelles des dentistes",d:"29 décembre 2026",
+c:["Une personne prévue en Sté est maintenant placée avec un dentiste présent qui n’a pas d’assistante. Elle ne va en Sté que si tous les dentistes sont en binôme. La case indique « au lieu de la Sté ». (Une personne dont le dentiste est absent couvrait déjà d’abord un dentiste seul.)",
+"Une case saisie à la main, l’école, les congés et les postes Admin ne sont jamais déplacés. La règle s’applique aux semaines à partir du 4 janvier 2027 : les semaines et les reliquats d’avant ne changent pas.",
+"Fiche d’un dentiste, onglet « Jours et assistance » : heures habituelles du matin et de l’après-midi, jour par jour, avec un bouton pour copier sur les autres jours.",
+"La personne qui remplace auprès d’un dentiste prend ses heures habituelles ; elles sont aussi proposées quand on choisit ce dentiste dans une case du planning ou dans une semaine type. Sans heures renseignées, rien ne change.",
+"Correction : un dentiste qui part plus tôt et que son assistante accompagne jusqu’à son départ n’est plus considéré comme seul l’après-midi."],
+x:["Mise à jour 042 de la base (042_dentistes_horaires.sql) : colonne « horaires » sur la table dentistes, et « Mon planning » du téléphone reçoit ces heures. Passée sur la base de test le 29 décembre 2026."]},
+{v:"2.4.24",t:"Mineure",n:"Planning : heure d’arrivée selon le dentiste",d:"29 décembre 2026",
 c:["Fiche d’une personne de l’équipe, onglet « Règles et consigne » : nouvelle partie « Heure d’arrivée selon le dentiste ». On choisit le dentiste, l’heure de début et la date de départ de la règle (ex. avec Dr Eyal, commence à 9h30).",
 "Le planning, les heures de la semaine, le reliquat, le pointage et « Mon planning » sur téléphone suivent la règle, y compris un jour en plus du dentiste ou un remplacement. Les semaines avant la date de départ ne changent pas ; une case saisie à la main garde ses heures.",
 "Dans une case du planning, choisir ce dentiste le matin propose directement la bonne heure d’arrivée.",
