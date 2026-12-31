@@ -1679,7 +1679,6 @@ button.stk-k{cursor:pointer}
 .iv-add{min-height:46px;border-radius:12px;border:1.5px dashed var(--gold2);background:#fffdf6;color:#7a6a2a;font:inherit;font-weight:700;font-size:14.5px;cursor:pointer;padding:0 12px}
 .iv-add.on{border-style:solid}
 .iv-b{min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink2);font:inherit;font-weight:700;font-size:14.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;text-align:center}
-@media (max-width:1100px){.iv-emps{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media (max-width:900px){.iv-w{flex-direction:column;align-items:stretch}.iv-side{flex:none}}
 @media (max-width:700px){
   .iv-emps{display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}.iv-emp{flex:0 0 88px}
@@ -3748,8 +3747,7 @@ body.kt-tel-on .toast{bottom:calc(var(--nav,64px) + 20px)}
 .iv-av > i{display:block;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
 .iv-av > i > b{display:block;height:100%;border-radius:4px;background:var(--gold)}
 .iv-grp{display:flex;align-items:center;gap:10px;border-top:1px solid var(--soft);padding-top:10px}
-.iv-grp > b{flex:1;text-align:right;font-weight:600}
-.iv-grp:not(.on) > b{color:var(--mute);font-weight:400}
+.iv-grp > b{flex:1;font-weight:700}
 .iv-grp select.in{width:200px;flex:none}
 .iv-grp .btn:disabled{background:#d9dee3;color:#4b555e}
 .iv-ck{flex:none;width:44px;height:44px;margin-left:-8px;display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -3775,7 +3773,7 @@ body.kt-tel-on .toast{bottom:calc(var(--nav,64px) + 20px)}
   .iv-av{order:-1;flex:1 1 100%;padding:0;font-size:14.5px}
   .iv-act1 .btn{flex:1 1 auto;padding:0 10px;font-size:14.5px;min-height:44px}
   .iv-grp{flex-wrap:wrap;gap:8px;padding-top:8px}
-  .iv-grp:not(.on){display:none}
+  .iv-csm{display:none}
   .iv-grp > b{flex:1 1 100%;order:-1;text-align:left}
   .iv-grp select.in{flex:1;width:auto;height:44px}
   .iv-sel{max-width:150px}
@@ -3784,3 +3782,40 @@ body.kt-tel-on .toast{bottom:calc(var(--nav,64px) + 20px)}
   .bar .btn.iv-sv{flex:0 0 auto;padding:0 12px}
   .iv-rep .row .btn,.iv-rep .row .btn.gros{flex:1 1 100%}
 }
+
+/* Inventaire sur tablette et ordinateur : le plus de lignes possible */
+body.iv-serre .top{top:var(--iv-top,0px)}
+body.iv-serre #ver-coin{position:absolute}
+body.iv-serre main{padding-top:10px}
+body.iv-serre .iv-emps{gap:6px;margin-bottom:10px}
+body.iv-serre .iv-emp{min-height:44px;padding:3px 2px;gap:0;border-radius:11px;line-height:1.2}
+body.iv-serre .iv-emp b{font-size:14.5px;white-space:nowrap}body.iv-serre .iv-emp span{font-size:12px;white-space:nowrap}
+body.iv-serre .iv-act{padding:7px 12px;gap:7px;margin-bottom:8px;border-radius:0 0 14px 14px}
+body.iv-serre .iv-act1{gap:10px}
+body.iv-serre .iv-act .btn{min-height:42px;padding:0 14px;font-size:15px;white-space:nowrap}
+body.iv-serre .iv-av{font-size:14.5px;gap:3px;padding:0 2px}
+body.iv-serre .iv-av > i{height:6px}
+body.iv-serre .iv-grp{padding-top:7px}
+body.iv-serre .iv-grp select.in{height:42px}
+body.iv-serre .iv-recap{padding:8px 14px}
+body.iv-serre .iv-recap > b,body.iv-serre .iv-recap > b + p{display:inline}
+body.iv-serre .iv-recap > b + p::before{content:' · '}
+body.iv-serre .iv-recap > b + p + .it{border-top:1px solid var(--soft);margin-top:6px}
+body.iv-serre .iv-recap .it{padding:2px 0;gap:10px;min-height:44px}
+body.iv-serre .iv-recap .it-n{display:flex;align-items:center;gap:14px}
+body.iv-serre .iv-recap .it-n b{flex:1;min-width:0;line-height:1.2}
+body.iv-serre .iv-recap .it-n span{flex:none;max-width:60%;font-size:15px}
+body.iv-serre .iv-ck{height:40px}
+body.iv-serre .iv-sel{height:40px;width:190px;padding:0 10px}
+body.iv-serre .iv-h{padding:8px 14px 8px;gap:6px}
+body.iv-serre .iv-t h3{font-size:21px}
+body.iv-serre .iv-seg button{min-height:34px}
+body.iv-serre .iv-q{height:38px}
+body.iv-serre .iv-bar{height:5px}
+body.iv-serre .iv-sect{padding:3px 14px}
+body.iv-serre .iv-r{padding:3px 14px}
+body.iv-serre .iv-a{line-height:1.25}
+body.iv-serre .iv-eq,body.iv-serre .iv-st input,body.iv-serre .iv-st .cm-pm{min-height:40px;height:40px}
+body.iv-serre .bar{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+body.iv-serre .bar .btn.gros{min-height:44px}
+@media (max-width:1250px){ body.iv-serre .iv-lg{display:none} body.iv-serre .iv-ct{display:inline} }

@@ -338,7 +338,7 @@
       maj(); if (!el._hs) { el._hs = 1; el.addEventListener('scroll', maj, { passive: true }); }
     });
   }
-  window.addEventListener('resize', function () { marquerDefilants(); });
+  window.addEventListener('resize', function () { marquerDefilants(); if (S.me && S.tab === 'inventaire') calerActionsInv(); });
   // Numéro de version en haut à droite du bandeau (avec « Bêta test » sur le site de test)
   function coinVersion() {
     var e = document.getElementById('ver-coin');
@@ -389,6 +389,7 @@
     coinVersion();
     var app = $('app');
     document.body.classList.toggle('ecran-lg', !S.session);
+    if (S.tab !== 'inventaire') document.body.classList.remove('iv-serre');
     if (!S.session) { app.innerHTML = vLogin(); bindLogin(); return; }
     if (S.loading && !S.me) { app.innerHTML = '<p class="chargement">Chargement…</p>'; return; }
     if (!S.me || !S.me.actif) {
@@ -7258,10 +7259,11 @@
     var h = '<div class="iv-act"><div class="iv-act1"><button class="btn l" data-act="irevenir" aria-label="Revenir au comptage"><span class="iv-lg">Revenir au comptage</span><span class="iv-ct">Compter</span></button>'
       + '<div class="iv-av"><div><b>' + (motif && n ? nomEmp(I.emp) + ' : ' + (n - reste) + ' ' + pl(n - reste, 'motif') + ' sur ' + n : nomEmp(I.emp) + ' : ' + nbComptes() + ' ' + pl(nbComptes(), 'compté')) + '</b><span class="' + et[0] + '" role="status">' + esc(et[1]) + '</span></div>'
       + (motif && n ? '<i><b style="width:' + Math.round((n - reste) * 100 / n) + '%"></b></i>' : '') + '</div>'
+      + (motif && reste && !nc ? '<button class="btn l iv-csm" data-act="icochesm">Cocher ceux sans motif (' + reste + ')</button>' : '')
       + '<button class="btn gold" data-act="isauver"' + (I.sauve ? ' disabled' : '') + '>Sauvegarder</button><button class="btn" data-act="ivalider"' + (I.busy ? ' disabled' : '') + '>' + (I.busy ? 'Enregistrement…' : 'Valider<span class="iv-lg"> l’inventaire</span>') + '</button></div>';
-    if (motif && n) h += '<div class="iv-grp' + (nc ? ' on' : '') + '">' + (reste ? '<button class="btn l sm" data-act="icochesm">Cocher ceux sans motif (' + reste + ')</button>' : '') + (nc ? '<button class="btn l sm" data-act="idecoche">Tout décocher</button>' : '')
-      + '<b>' + (nc ? nc + ' ' + pl(nc, 'article') + ' ' + pl(nc, 'coché') : 'Cochez des articles pour leur donner le même motif') + '</b>'
-      + (nc ? '<select class="in" data-igm="1" aria-label="Motif pour les articles cochés"><option value="">Motif…</option>' + MOTIFS.map(function (m) { return '<option' + (I.gm === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select><button class="btn sm" data-act="igroupe"' + (I.gm ? '' : ' disabled') + '>Appliquer</button>' : '') + '</div>';
+    // 2e ligne : seulement quand des articles sont cochés, pour laisser la place à la liste
+    if (motif && nc) h += '<div class="iv-grp"><b>' + nc + ' ' + pl(nc, 'article') + ' ' + pl(nc, 'coché') + '</b>' + (reste ? '<button class="btn l sm" data-act="icochesm">Cocher ceux sans motif (' + reste + ')</button>' : '') + '<button class="btn l sm" data-act="idecoche">Tout décocher</button>'
+      + '<select class="in" data-igm="1" aria-label="Motif pour les articles cochés"><option value="">Motif…</option>' + MOTIFS.map(function (m) { return '<option' + (I.gm === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select><button class="btn sm" data-act="igroupe"' + (I.gm ? '' : ' disabled') + '>Appliquer</button></div>';
     return h + '</div>';
   }
   // Met à jour la barre sans redessiner la liste (elle peut être longue, et une liste déroulante ouverte se refermerait)
@@ -7276,11 +7278,15 @@
     k.forEach(function (id) { I.motifs[id] = I.gm; });
     var m = I.gm; I.coche = {}; I.gm = ''; ecrireBrouillon(); render(); toast('✔ « ' + m + ' » pour ' + k.length + ' ' + pl(k.length, 'article'));
   }
-  // Hauteur de l'en-tête collé en haut : la barre d'actions se place juste dessous
+  // Inventaire sur tablette et ordinateur : affichage resserré. En faisant défiler, la ligne du titre part avec la page
+  // et seuls les onglets restent ; la barre d'actions se place juste dessous.
   function calerActionsInv() {
-    if (!document.querySelector('.iv-act')) return;
-    var hd = document.querySelector('#app .a-mh, #app header'), p = hd && getComputedStyle(hd).position;
-    document.documentElement.style.setProperty('--iv-h', (p === 'sticky' || p === 'fixed' ? hd.offsetHeight : 0) + 'px');
+    var serre = S.tab === 'inventaire' && gestion() && !S.gq && !telephone() && window.innerWidth > 760, st = document.documentElement.style;
+    document.body.classList.toggle('iv-serre', serre);
+    var hd = S.tab === 'inventaire' && document.querySelector('#app header'); if (!hd) return;
+    var p = getComputedStyle(hd).position, l1 = serre ? hd.querySelector('.top-in') : null, h1 = l1 ? l1.offsetHeight : 0;
+    st.setProperty('--iv-top', -h1 + 'px');
+    st.setProperty('--iv-h', (p === 'sticky' || p === 'fixed' ? hd.offsetHeight - h1 : 0) + 'px');
   }
   function validerInv() {
     var I = S.inv, emp = I.emp, E = ecartsInv();

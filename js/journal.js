@@ -1,7 +1,13 @@
 // Journal des versions (affiché dans Plus, pour la référente et la responsable).
 // Types : Majeure (changement profond), Mineure (nouvelle fonction), Correctif (réparation).
 // c = changements visibles ; x = opérations sur les données (pour la responsable).
-window.JOURNAL = [{v:"2.4.29",t:"Mineure",n:"Inventaire : sauvegarder et reprendre, boutons toujours visibles, motifs groupés",d:"31 décembre 2026",
+window.JOURNAL = [{v:"2.4.30",t:"Correctif",n:"Inventaire : deux fois plus de lignes à l’écran sur tablette",d:"31 décembre 2026",
+c:["La réserve, les cabinets et la Sté tiennent sur une seule ligne sur la tablette (deux auparavant).",
+"Motifs : chaque article tient sur une ligne (nom, quantités, motif). Sur la tablette, on voit 12 articles à la fois au lieu de 5.",
+"La barre d’actions tient sur une ligne. La deuxième ligne (motif pour plusieurs articles) n’apparaît que quand des articles sont cochés.",
+"En faisant défiler, la ligne « Gestion de stock » part avec la page : seuls les onglets et les boutons restent en haut. Elle revient en remontant.",
+"Comptage : lignes et boutons du bas moins hauts, 11 articles à la fois au lieu de 7. Même affichage sur ordinateur ; le téléphone ne change pas."]},
+{v:"2.4.29",t:"Mineure",n:"Inventaire : sauvegarder et reprendre, boutons toujours visibles, motifs groupés",d:"31 décembre 2026",
 c:["Bouton « Sauvegarder » pendant le comptage et au moment des motifs : les quantités et les motifs déjà choisis sont enregistrés, et on peut reprendre plus tard, sur la tablette, l’ordinateur ou le téléphone, avec le même compte. Le stock ne change qu’à la validation.",
 "En revenant sur un inventaire commencé : « Votre inventaire vous attend », avec le nombre d’articles comptés et de motifs choisis, puis « Reprendre où j’en étais » ou « Recommencer à zéro ». Si l’inventaire a avancé sur deux appareils, on choisit la version à garder.",
 "Correction : les motifs de la réserve s’effaçaient en rechargeant l’appli ou en ouvrant un autre cabinet. Ils sont maintenant gardés sur l’appareil à chaque choix, même sans toucher « Sauvegarder ».",
