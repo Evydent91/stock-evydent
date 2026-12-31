@@ -1,7 +1,14 @@
 // Journal des versions (affiché dans Plus, pour la référente et la responsable).
 // Types : Majeure (changement profond), Mineure (nouvelle fonction), Correctif (réparation).
 // c = changements visibles ; x = opérations sur les données (pour la responsable).
-window.JOURNAL = [{v:"2.4.28",t:"Mineure",n:"Planning : d’abord les dentistes seuls, la Sté ensuite ; heures habituelles des dentistes, relais",d:"29 décembre 2026",
+window.JOURNAL = [{v:"2.4.29",t:"Mineure",n:"Inventaire : sauvegarder et reprendre, boutons toujours visibles, motifs groupés",d:"31 décembre 2026",
+c:["Bouton « Sauvegarder » pendant le comptage et au moment des motifs : les quantités et les motifs déjà choisis sont enregistrés, et on peut reprendre plus tard, sur la tablette, l’ordinateur ou le téléphone, avec le même compte. Le stock ne change qu’à la validation.",
+"En revenant sur un inventaire commencé : « Votre inventaire vous attend », avec le nombre d’articles comptés et de motifs choisis, puis « Reprendre où j’en étais » ou « Recommencer à zéro ». Si l’inventaire a avancé sur deux appareils, on choisit la version à garder.",
+"Correction : les motifs de la réserve s’effaçaient en rechargeant l’appli ou en ouvrant un autre cabinet. Ils sont maintenant gardés sur l’appareil à chaque choix, même sans toucher « Sauvegarder ».",
+"Bilan : « Revenir au comptage », « Sauvegarder » et « Valider l’inventaire » restent en haut de l’écran, la liste défile derrière. On voit combien de motifs sont faits. S’il en manque, « Valider » va au premier article sans motif et les encadre.",
+"Réserve : cocher plusieurs articles (ou « Cocher ceux sans motif ») pour leur donner le même motif en une fois."],
+x:["Mise à jour 043 de la base (043_inventaires_brouillons.sql) : nouvelle table des inventaires sauvegardés, où chaque personne ne voit que les siens. Passée sur la base de test le 31 décembre 2026. Sans elle, l’inventaire reste gardé sur l’appareil seulement."]},
+{v:"2.4.28",t:"Mineure",n:"Planning : d’abord les dentistes seuls, la Sté ensuite ; heures habituelles des dentistes, relais",d:"29 décembre 2026",
 c:["Une personne prévue en Sté est maintenant placée avec un dentiste présent qui n’a pas d’assistante. Elle ne va en Sté que si tous les dentistes sont en binôme. La case indique « au lieu de la Sté ». (Une personne dont le dentiste est absent couvrait déjà d’abord un dentiste seul.)",
 "Une case saisie à la main, l’école, les congés et les postes Admin (sauf jour « joker ») ne sont jamais déplacés. La règle s’applique aux semaines à partir du 4 janvier 2027 : les semaines et les reliquats d’avant ne changent pas.",
 "Fiche d’un dentiste, onglet « Jours et assistance » : heures habituelles du matin et de l’après-midi, jour par jour, avec un bouton pour copier sur les autres jours.",

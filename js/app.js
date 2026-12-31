@@ -428,11 +428,12 @@
     h += '<main>' + vBienvenue() + (S.loading ? '<p class="mu">Mise à jour…</p>' : '') + (S.gq ? vRecherche() : vSousNav() + (!S.fiche ? retourBtn() : '') + ({ accueil: vAccueil, sortie: vSortie, inventaire: vInventaire, demandes: vDemandes, stock: vArticlesU, histo: vHisto, equipe: vEquipe, articles: vArticlesU, fournisseurs: vFournisseurs, commandes: vCommandes, compte: vCompte, retour: vRetour, plus: vPlus, aide: vAide, maison: vMaison, moi: vMoiA, invfin: vInvFin, tdb: vTdb, ecarts: vEcartsPage, journal: vJournal }[S.tab] || vSortie)()) + '</main>';
     h += '<p class="mu" style="text-align:center;font-size:12px;margin:0 0 90px">Version ' + esc(C.version || '') + '</p>';
     h += vNavMobile();
-    h += S.gq ? '' : (S.tab === 'sortie' ? vBarSortie() : S.tab === 'retour' ? vBarRetour() : S.tab === 'inventaire' && S.inv.emp != null && !S.inv.recap ? vBarInv() : '');
+    h += S.gq ? '' : (S.tab === 'sortie' ? vBarSortie() : S.tab === 'retour' ? vBarRetour() : S.tab === 'inventaire' && S.inv.emp != null && !S.inv.recap && !repriseInv() ? vBarInv() : '');
     // On remet le curseur dans le champ de saisie en cours, mais jamais sur une liste déroulante :
     // sur iPhone, redonner le focus à une liste la rouvre une seconde fois.
     poser(app, h);
     poserRail(app);
+    calerActionsInv();
     document.body.classList.toggle('sans-nav', !!S.me && enTache());
     placerTour();
   }
@@ -7076,13 +7077,95 @@
   function j0Premier(emp) { return j0Actif() && !S.invJ0[emp]; }
   function cleBrouillon(emp) { return 'inv-' + C.env + '-' + S.me.id + '-' + emp; }
   function lireBrouillon(emp) { try { return JSON.parse(localStorage.getItem(cleBrouillon(emp)) || '{}'); } catch (e) { return {}; } }
-  function ecrireBrouillon() { try { localStorage.setItem(cleBrouillon(S.inv.emp), JSON.stringify(S.inv.d)); } catch (e) {} }
-  function effacerBrouillon(emp) { try { localStorage.removeItem(cleBrouillon(emp)); } catch (e) {} }
+  // À côté des quantités : motifs déjà choisis, date de la dernière saisie (maj) et date de ce qui est sauvegardé dans la base (srv)
+  function lireSuivi(emp) { try { return JSON.parse(localStorage.getItem(cleBrouillon(emp) + '-m') || '{}') || {}; } catch (e) { return {}; } }
+  function ecrireSuivi() { var I = S.inv; try { localStorage.setItem(cleBrouillon(I.emp) + '-m', JSON.stringify({ motifs: I.motifs, recap: !!I.recap, maj: I.maj || 0, srv: I.srv || 0 })); } catch (e) {} }
+  function ecrireBrouillon() { var I = S.inv; I.maj = Date.now(); try { localStorage.setItem(cleBrouillon(I.emp), JSON.stringify(I.d)); } catch (e) {} ecrireSuivi(); }
+  function effacerBrouillon(emp) { try { localStorage.removeItem(cleBrouillon(emp)); localStorage.removeItem(cleBrouillon(emp) + '-m'); } catch (e) {} }
+  function effacerSauvegarde(emp) { sb.from('inventaires_brouillons').delete().eq('auteur', S.me.id).eq('emplacement', emp).then(function () {}, function () {}); }
+  function nbSaisis(d) { return Object.keys(d || {}).filter(function (k) { return d[k] !== '' && d[k] != null; }).length; }
+  // Sauvegarde dans la base (migration 043) : reprise possible sur un autre appareil. Sans réseau ou sans la 043, tout reste gardé sur l'appareil.
+  async function sauverInv() {
+    var I = S.inv, emp = I.emp; if (I.sauve || emp == null) return;
+    I.sauve = true; if (!I.maj) I.maj = Date.now(); ecrireSuivi(); majActionsInv();
+    var fin = function (ko, m) { I.sauve = false; if (S.inv === I && I.emp === emp) { I.srvKo = ko; ecrireSuivi(); majActionsInv(); } if (m) toast(m); };
+    try {
+      var a = await sb.from('inventaires_brouillons').select('maj').eq('auteur', S.me.id).eq('emplacement', emp).maybeSingle(); if (a.error) throw a.error;
+      if (S.inv !== I || I.emp !== emp) { I.sauve = false; return; }
+      if (a.data && +a.data.maj > (I.srv || 0) && !(await demander('Remplacer l’autre sauvegarde ?', 'Cet inventaire a aussi été sauvegardé sur un autre appareil le ' + quandMs(+a.data.maj) + '.\n\nSi vous continuez, ce qui est affiché ici le remplacera.', 'Remplacer', true))) { fin(false); return; }
+      if (S.inv !== I || I.emp !== emp) { I.sauve = false; return; }
+      var maj = I.maj, r = await sb.from('inventaires_brouillons').upsert({ auteur: S.me.id, emplacement: emp, donnees: I.d, motifs: I.motifs, recap: !!I.recap, maj: maj }, { onConflict: 'auteur,emplacement' }); if (r.error) throw r.error;
+      if (S.inv === I && I.emp === emp) I.srv = maj;
+      fin(false, '✔ Inventaire sauvegardé');
+    } catch (e) { fin(true, 'Gardé sur cet appareil seulement : la sauvegarde en ligne n’a pas marché'); }
+  }
+  function quandMs(ms) {
+    var d = new Date(ms), j = new Date(), h = d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0');
+    if (d.toDateString() === j.toDateString()) return 'aujourd’hui à ' + h;
+    j.setDate(j.getDate() - 1); if (d.toDateString() === j.toDateString()) return 'hier à ' + h;
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + ' à ' + h;
+  }
+  function etatSauve() {
+    var I = S.inv;
+    if (I.sauve) return ['', 'Sauvegarde…'];
+    if (I.srv && I.srv === I.maj) return ['ok', 'Sauvegardé ' + quandMs(I.srv).replace('aujourd’hui ', '')];
+    if (I.srvKo) return ['warn', 'Gardé sur cet appareil seulement'];
+    return I.maj ? ['warn', 'À sauvegarder'] : ['', 'Gardé sur cet appareil'];
+  }
   // Unité de saisie : unités d'usage, sauf réserve d'un article compté à la boîte entière
   function fInv(a, emp) { return emp === 0 ? facteur(a) : 1; }
   function uInv(a, emp) { return emp === 0 && facteur(a) === 1 && a.conditionnement === 'BOITE' ? 'boîte(s)' : 'u.'; }
   function theo(a, emp) { return nb(stockDe(a.id, emp) * fInv(a, emp)); }
-  function choisirEmp(emp) { S.inv.emp = emp; S.inv.d = lireBrouillon(emp); S.inv.recap = false; S.inv.motifs = {}; S.inv.q = ''; S.inv.msg = null; }
+  function choisirEmp(emp) {
+    var I = S.inv, L = lireSuivi(emp); I.vus = I.vus || {};
+    I.emp = emp; I.d = lireBrouillon(emp); I.motifs = L.motifs || {}; I.maj = L.maj || 0; I.srv = L.srv || 0; I.srvKo = false;
+    I.recap = false; I.q = ''; I.msg = null; I.coche = {}; I.gm = ''; I.manque = false; I.reprise = null;
+    if (modeA() || I.vus[emp]) return;
+    if (nbSaisis(I.d)) I.reprise = { loc: { d: I.d, motifs: I.motifs, recap: !!L.recap || Object.keys(I.motifs).length > 0, maj: I.maj, srv: I.srv } };
+    var t0 = I.maj;
+    sb.from('inventaires_brouillons').select('donnees,motifs,recap,maj,modifie_le').eq('auteur', S.me.id).eq('emplacement', emp).maybeSingle().then(function (r) {
+      // Déjà repris, déjà modifié, ou rien de plus récent que cet appareil : on ne change rien
+      if (r.error || !r.data || S.inv !== I || I.emp !== emp || I.vus[emp] || I.maj !== t0 || +r.data.maj <= t0 || !nbSaisis(r.data.donnees)) return;
+      I.reprise = I.reprise || {}; I.reprise.srv = { d: r.data.donnees, motifs: r.data.motifs || {}, recap: r.data.recap, maj: +r.data.maj, srv: +r.data.maj, le: Date.parse(r.data.modifie_le) };
+      if (S.tab === 'inventaire') render();
+    }, function () {});
+  }
+  // Ce qui peut être repris. Une sauvegarde plus ancienne que le dernier inventaire validé ne sert plus.
+  function repriseInv() {
+    var I = S.inv, R = I.reprise; if (!R || I.emp == null) return null;
+    var der = S.dernierInv && S.dernierInv[I.emp] ? Date.parse(S.dernierInv[I.emp]) : 0;
+    if (R.srv && der && R.srv.le <= der) R.srv = null;
+    if (R.loc && der && R.loc.srv && R.loc.srv === R.loc.maj && R.loc.maj <= der) { R.loc = null; effacerBrouillon(I.emp); I.d = {}; I.motifs = {}; I.maj = I.srv = 0; }
+    if (!R.loc && !R.srv) { I.reprise = null; return null; }
+    return R;
+  }
+  function reprendreInv(src) {
+    var I = S.inv, x = I.reprise && I.reprise[src]; if (!x) return;
+    I.vus[I.emp] = true; I.reprise = null; I.d = x.d; I.motifs = x.motifs; I.maj = x.maj; I.srv = x.srv; I.recap = !!x.recap;
+    try { localStorage.setItem(cleBrouillon(I.emp), JSON.stringify(I.d)); } catch (e) {}
+    ecrireSuivi(); render(); window.scrollTo(0, 0);
+  }
+  async function recommencerInv() {
+    var I = S.inv, emp = I.emp;
+    if (!(await demander('Recommencer à zéro ?', 'Les quantités comptées et les motifs de cet inventaire seront effacés. Le stock ne change pas.', 'Tout effacer', true))) return;
+    if (S.inv !== I || I.emp !== emp) return;
+    effacerBrouillon(emp); effacerSauvegarde(emp);
+    I.vus[emp] = true; I.reprise = null; I.d = {}; I.motifs = {}; I.maj = I.srv = 0; I.recap = false; render(); window.scrollTo(0, 0);
+  }
+  function vReprise(R) {
+    var I = S.inv, emp = I.emp, ou = emp === 0 ? 'de la réserve' : emp === 9 ? 'de la Sté' : 'du cabinet ' + emp, deux = R.loc && R.srv, x = R.srv || R.loc;
+    var bloc = function (y) {
+      var m = Object.keys(y.motifs || {}).filter(function (k) { return y.motifs[k]; }).length, n = nbSaisis(y.d);
+      return '<div class="iv-rc"><div><b>' + n + '</b><span>' + pl(n, 'article') + ' ' + pl(n, 'compté') + '</span></div>' + (emp === 0 ? '<div><b>' + m + '</b><span>' + pl(m, 'motif') + ' déjà ' + pl(m, 'choisi') + '</span></div>' : '') + '</div>';
+    };
+    var h = '<section class="iv-rep"><h3>Votre inventaire ' + ou + ' vous attend</h3>';
+    if (deux) h += '<p class="mu">Il existe en deux versions. Choisissez celle à reprendre.</p>'
+      + '<div class="iv-r2"><div><b>Sauvegardé ' + quandMs(R.srv.maj) + '</b>' + bloc(R.srv) + '<button class="btn gold gros" data-act="irepsrv">Reprendre celle-ci</button></div>'
+      + '<div><b>Sur cet appareil' + (R.loc.maj ? ', ' + quandMs(R.loc.maj) : '') + '</b>' + bloc(R.loc) + '<button class="btn l gros" data-act="ireploc">Reprendre celle-ci</button></div></div>';
+    else h += '<p class="mu">' + (R.srv || (x.srv && x.srv === x.maj) ? 'Sauvegardé ' + quandMs(x.maj) : 'Gardé sur cet appareil' + (x.maj ? ', dernière saisie ' + quandMs(x.maj) : '')) + '</p>' + bloc(x)
+      + '<div class="row wrap"><button class="btn gold gros" data-act="' + (R.srv ? 'irepsrv' : 'ireploc') + '">Reprendre où j’en étais</button><button class="btn l iv-zero" data-act="irepzero">Recommencer à zéro</button></div>';
+    return h + '<p class="mu iv-rn">Le stock ne change qu’au moment de valider.</p></section>';
+  }
   function listeInv() {
     var emp = S.inv.emp, q = norm(S.inv.q), d = S.inv.d;
     var tous = emp === 0 || S.inv.tous || !S.dernierInv[emp];
@@ -7107,9 +7190,10 @@
     if (!peutReserve()) h += '<p class="mu">L’inventaire de la réserve est fait par la responsable ou la référente (ou sur autorisation).</p>';
     if (emp == null) return h + '<p class="mu">Choisissez l’emplacement à compter. En orange : à faire bientôt ou jamais compté ; en rouge : en retard.</p>' + (peutReserve() ? '<p class="mu">Pour compter la réserve avec un fichier Excel, choisissez <b>Réserve</b> : les boutons « Fichier de comptage Excel » et « Importer le comptage » apparaissent.</p>' : '');
     if (horsCab(emp)) h += '<p class="ban warn">Ce n’est pas votre cabinet : l’inventaire sera enregistré « hors cabinet » (remplacement).</p>';
+    var rep = repriseInv(); if (rep) return h + vReprise(rep);
     if (I.recap) return h + vRecap();
     var der = S.dernierInv[emp], l = listeInv(), max = I.max || 80, tot = l.length, faits = l.filter(function (a) { return I.d[a.id] != null && I.d[a.id] !== ''; }).length;
-    h += '<div class="iv-w"><section class="iv-l"><div class="iv-h"><div class="iv-h1"><span class="iv-t"><h3>' + nomEmp(emp) + '</h3><span class="mu"><b>' + faits + ' compté' + (faits > 1 ? 's' : '') + ' sur ' + tot + '</b> · gardé sur cet appareil jusqu’à la validation</span></span>'
+    h += '<div class="iv-w"><section class="iv-l"><div class="iv-h"><div class="iv-h1"><span class="iv-t"><h3>' + nomEmp(emp) + '</h3><span class="mu"><b>' + faits + ' compté' + (faits > 1 ? 's' : '') + ' sur ' + tot + '</b> · <span class="iv-etat">' + esc(etatSauve()[1]) + '</span></span></span>'
       + '<span class="cm-seg iv-seg" role="tablist" aria-label="Filtre"><button role="tab" aria-selected="' + !!I.reste + '" class="' + (I.reste ? 'on' : '') + '" data-act="ireste">Reste à compter · ' + (tot - faits) + '</button><button role="tab" aria-selected="' + !I.reste + '" class="' + (!I.reste ? 'on' : '') + '" data-act="itout">Tous</button></span></div>'
       + '<div class="iv-h2"><label class="stk-q iv-q">' + ico('loupe', 18, 2.2) + '<input id="iq" type="search" placeholder="Nom ou référence" value="' + esc(I.q) + '" aria-label="Rechercher"></label><span class="mu iv-der">' + (der ? 'Dernier inventaire : ' + new Date(der).toLocaleDateString('fr-FR') : 'Premier inventaire ici : tous les articles sont listés, saisissez ceux qui sont présents.') + '</span></div>'
       + '<div class="iv-bar"><i style="width:' + (tot ? Math.round(faits * 100 / tot) : 0) + '%"></i></div></div>';
@@ -7148,7 +7232,7 @@
     var emp = S.inv.emp, E = ecartsInv(), Z = aZero(), motif = emp === 0 && !j0Actif();
     // Dans un cabinet, ce qui manque a été UTILISÉ pour les soins (ce n'est pas un écart) ; ce qui est en plus est à vérifier.
     var cab = emp > 0 && !j0Actif(), utilises = E.filter(function (e) { return e.apres < e.avant; }).length, enPlus = E.length - utilises;
-    var h = '<div class="card"><b>' + (cab ? 'Bilan · ' : 'Récapitulatif · ') + cabTxt(emp) + '</b><p class="mu" style="margin:4px 0 8px">' + nbComptes() + ' article(s) comptés · '
+    var h = vActionsInv(E, motif) + '<div class="card iv-recap"><b>' + (cab ? 'Bilan · ' : 'Récapitulatif · ') + cabTxt(emp) + '</b><p class="mu" style="margin:4px 0 8px">' + nbComptes() + ' article(s) comptés · '
       + (cab ? utilises + ' utilisé(s) depuis le dernier inventaire' + (enPlus ? ' · ' + enPlus + ' en plus, à vérifier' : '') : E.length + ' écart(s)') + (Z.length ? ' · ' + Z.length + ' non comptés passeront à 0' : '') + '</p>';
     if (!E.length) h += '<p>' + (cab ? 'Rien n’a bougé depuis le dernier inventaire.' : 'Aucun écart : le stock correspond à votre comptage.') + '</p>';
     else h += E.map(function (e) {
@@ -7156,16 +7240,56 @@
       var txt = cab ? (d < 0 ? 'il en restait ' + fr(e.avant) + ' · compté <strong>' + fr(e.apres) + '</strong> → <strong>' + fr(-d) + ' ' + u + ' utilisé(s)</strong>'
                              : '<span style="color:var(--warn);font-weight:600">il en restait ' + fr(e.avant) + ' · compté ' + fr(e.apres) + ' : ' + fr(d) + ' de plus. Une sortie oubliée ?</span>')
                     : fr(e.avant) + ' → <strong>' + fr(e.apres) + '</strong> ' + u + ' (' + (d > 0 ? '+' : '') + fr(d) + ')';
-      return '<div class="it"><div class="it-n"><b>' + esc(e.a.nom) + '</b><span>' + txt + '</span></div>'
-        + (motif ? '<select class="in" style="max-width:200px" data-imotif="' + e.a.id + '"><option value="">Motif…</option>' + MOTIFS.map(function (m) { return '<option' + (S.inv.motifs[e.a.id] === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>' : '') + '</div>';
+      var mo = motif && S.inv.motifs[e.a.id];
+      return '<div class="it' + (motif && !mo && S.inv.manque ? ' manque' : '') + (mo ? ' iv-mo' : '') + '"' + (motif ? ' data-ivl="' + e.a.id + '"' : '') + '>'
+        + (motif ? '<label class="iv-ck"><input type="checkbox" data-icoche="' + e.a.id + '"' + ((S.inv.coche || {})[e.a.id] ? ' checked' : '') + ' aria-label="Cocher ' + esc(e.a.nom) + '"></label>' : '')
+        + '<div class="it-n"><b>' + esc(e.a.nom) + '</b><span>' + txt + '</span></div>'
+        + (motif ? '<select class="in iv-sel" aria-label="Motif : ' + esc(e.a.nom) + '" data-imotif="' + e.a.id + '"><option value="">Motif…</option>' + MOTIFS.map(function (m) { return '<option' + (S.inv.motifs[e.a.id] === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>' : '') + '</div>';
     }).join('');
     if (Z.length) h += '<p class="ban warn" style="margin:10px 0 0">Inventaire de départ : ' + Z.length + ' article(s) présents dans le stock mais non comptés passeront à 0' + ' (' + Z.slice(0, 4).map(function (a) { return esc(a.nom); }).join(', ') + (Z.length > 4 ? '…' : '') + ').</p>';
     if (cab && utilises) h += '<p class="mu" style="margin:10px 0 0">Ce qui a été utilisé pour les soins est enregistré comme consommation du cabinet (ce n’est pas une perte).</p>';
-    return h + '<div class="row" style="margin-top:12px"><button class="btn l" data-act="irevenir">Revenir au comptage</button><button class="btn" data-act="ivalider"' + (S.inv.busy ? ' disabled' : '') + '>Valider l’inventaire</button></div></div>';
+    return h + '</div>';
+  }
+  function sansMotif(E) { return E.filter(function (e) { return !S.inv.motifs[e.a.id]; }); }
+  function idsCoches() { var c = S.inv.coche || {}; return Object.keys(c).filter(function (k) { return c[k]; }); }
+  // Barre d'actions du bilan : reste en haut de l'écran, la liste défile derrière
+  function vActionsInv(E, motif) {
+    var I = S.inv, et = etatSauve(), n = E.length, reste = motif ? sansMotif(E).length : 0, nc = idsCoches().length;
+    var h = '<div class="iv-act"><div class="iv-act1"><button class="btn l" data-act="irevenir" aria-label="Revenir au comptage"><span class="iv-lg">Revenir au comptage</span><span class="iv-ct">Compter</span></button>'
+      + '<div class="iv-av"><div><b>' + (motif && n ? nomEmp(I.emp) + ' : ' + (n - reste) + ' ' + pl(n - reste, 'motif') + ' sur ' + n : nomEmp(I.emp) + ' : ' + nbComptes() + ' ' + pl(nbComptes(), 'compté')) + '</b><span class="' + et[0] + '" role="status">' + esc(et[1]) + '</span></div>'
+      + (motif && n ? '<i><b style="width:' + Math.round((n - reste) * 100 / n) + '%"></b></i>' : '') + '</div>'
+      + '<button class="btn gold" data-act="isauver"' + (I.sauve ? ' disabled' : '') + '>Sauvegarder</button><button class="btn" data-act="ivalider"' + (I.busy ? ' disabled' : '') + '>' + (I.busy ? 'Enregistrement…' : 'Valider<span class="iv-lg"> l’inventaire</span>') + '</button></div>';
+    if (motif && n) h += '<div class="iv-grp' + (nc ? ' on' : '') + '">' + (reste ? '<button class="btn l sm" data-act="icochesm">Cocher ceux sans motif (' + reste + ')</button>' : '') + (nc ? '<button class="btn l sm" data-act="idecoche">Tout décocher</button>' : '')
+      + '<b>' + (nc ? nc + ' ' + pl(nc, 'article') + ' ' + pl(nc, 'coché') : 'Cochez des articles pour leur donner le même motif') + '</b>'
+      + (nc ? '<select class="in" data-igm="1" aria-label="Motif pour les articles cochés"><option value="">Motif…</option>' + MOTIFS.map(function (m) { return '<option' + (I.gm === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select><button class="btn sm" data-act="igroupe"' + (I.gm ? '' : ' disabled') + '>Appliquer</button>' : '') + '</div>';
+    return h + '</div>';
+  }
+  // Met à jour la barre sans redessiner la liste (elle peut être longue, et une liste déroulante ouverte se refermerait)
+  function majActionsInv() {
+    var I = S.inv; if (S.tab !== 'inventaire' || I.emp == null) return;
+    var b = document.querySelector('.iv-act'); if (b) b.outerHTML = vActionsInv(ecartsInv(), I.emp === 0 && !j0Actif());
+    var t = document.querySelector('.iv-etat'); if (t) t.textContent = etatSauve()[1];
+    var c = !b && document.querySelector('.bar'); if (c && !I.recap && !I.reprise) c.outerHTML = vBarInv();
+  }
+  function appliquerGroupe() {
+    var I = S.inv, k = idsCoches(); if (!I.gm || !k.length) return;
+    k.forEach(function (id) { I.motifs[id] = I.gm; });
+    var m = I.gm; I.coche = {}; I.gm = ''; ecrireBrouillon(); render(); toast('✔ « ' + m + ' » pour ' + k.length + ' ' + pl(k.length, 'article'));
+  }
+  // Hauteur de l'en-tête collé en haut : la barre d'actions se place juste dessous
+  function calerActionsInv() {
+    if (!document.querySelector('.iv-act')) return;
+    var hd = document.querySelector('#app .a-mh, #app header'), p = hd && getComputedStyle(hd).position;
+    document.documentElement.style.setProperty('--iv-h', (p === 'sticky' || p === 'fixed' ? hd.offsetHeight : 0) + 'px');
   }
   function validerInv() {
     var I = S.inv, emp = I.emp, E = ecartsInv();
-    if (emp === 0 && !j0Actif() && E.some(function (e) { return !I.motifs[e.a.id]; })) { toast('Choisissez un motif pour chaque écart de la réserve'); return; }
+    if (emp === 0 && !j0Actif() && sansMotif(E).length) {
+      var sm = sansMotif(E); I.manque = true; toast('Il reste ' + sm.length + ' ' + pl(sm.length, 'motif') + ' à choisir');
+      sm.forEach(function (e) { var l = document.querySelector('[data-ivl="' + e.a.id + '"]'); if (l) l.classList.add('manque'); });
+      var l1 = document.querySelector('[data-ivl="' + sm[0].a.id + '"]'); if (l1) l1.scrollIntoView({ block: 'center' });
+      return;
+    }
     var lignes = Object.keys(I.d).filter(function (k) { return S.byId[k] && I.d[k] !== '' && I.d[k] != null; }).map(function (k) {
       var a = S.byId[k], v = nb(String(I.d[k]).replace(',', '.'));
       return { article_id: +k, quantite: Math.round(v / fInv(a, emp) * 10000) / 10000, motif: I.motifs[k] || null };
@@ -7176,7 +7300,7 @@
       I.busy = false;
       if (r.error) { toast(msgErr(r.error)); render(); return; }
       var d = r.data || {};
-      effacerBrouillon(emp); I.d = {}; I.recap = false; I.motifs = {};
+      effacerBrouillon(emp); effacerSauvegarde(emp); I.d = {}; I.recap = false; I.motifs = {}; I.maj = I.srv = 0; I.coche = {}; I.manque = false; I.srvKo = false;
       I.msg = ['ok', '✔ Inventaire ' + cabTxt(emp) + ' enregistré : ' + d.comptes + ' article(s) comptés, ' + d.modifies + ' modifié(s)' + (d.mis_a_zero ? ', ' + d.mis_a_zero + ' mis à 0' : '') + (d.j0 ? ' (inventaire de départ, sans impact financier)' : d.valeur ? ' · écart ' + eur(d.valeur) : '') + (d.hors_cabinet ? ' · hors cabinet' : '') + '.'];
       charger();
     });
@@ -7186,7 +7310,7 @@
     sb.rpc('regler_j0', { p_actif: on, p_jours: 7 }).then(function (r) { if (r.error) { toast(msgErr(r.error)); return; } S.j0 = r.data; S.inv.j0ask = false; toast(on ? '✔ Inventaire de départ lancé pour 7 jours' : '✔ Inventaire de départ terminé'); charger(); });
   }
 
-  function vBarInv() { if (modeA()) return vBarInvA(); var n = nbComptes(), ok = n || aZero().length; return '<div class="bar"><div class="bar-in"><button class="btn gold gros verif" data-act="iterminer"' + (ok ? '' : ' disabled') + '>' + (ok ? '<span>J’ai fini de compter</span><span class="avec-ic">Voir le bilan' + ico('suiv', 20, 2.6) + '</span>' : '<span>Comptez au moins un article</span>') + '</button></div></div>'; }
+  function vBarInv() { if (modeA()) return vBarInvA(); var n = nbComptes(), ok = n || aZero().length; return '<div class="bar"><div class="bar-in">' + (nbSaisis(S.inv.d) ? '<button class="btn l gros iv-sv" data-act="isauver"' + (S.inv.sauve ? ' disabled' : '') + '>' + (S.inv.srv && S.inv.srv === S.inv.maj ? 'Sauvegardé ✓' : 'Sauvegarder') + '</button>' : '') + '<button class="btn gold gros verif" data-act="iterminer"' + (ok ? '' : ' disabled') + '>' + (ok ? '<span>J’ai fini de compter</span><span class="avec-ic">Voir le bilan' + ico('suiv', 20, 2.6) + '</span>' : '<span>Comptez au moins un article</span>') + '</button></div></div>'; }
 
   // ---------- Tableau de bord (gestion) ----------
   var STF = { commander: 'À commander', rupture: 'En rupture', sr: 'Sans référence', sf: 'Sans fournisseur', seuil: 'Sans seuil' };
@@ -9228,7 +9352,7 @@
         if (idx.motif != null && !vide(r[idx.motif])) { var m = MOTIFS.filter(function (x) { return norm(x) === norm(String(r[idx.motif])).trim(); })[0]; if (m) motifs[id] = m; }
       });
       if (!n) throw new Error('Aucune quantité comptée dans le fichier' + (err.length ? ' (' + err.length + ' erreur(s))' : ''));
-      choisirEmp(0); S.inv.d = d; S.inv.motifs = motifs; ecrireBrouillon(); S.inv.recap = true;
+      choisirEmp(0); S.inv.vus[0] = true; S.inv.reprise = null; S.inv.d = d; S.inv.motifs = motifs; S.inv.recap = true; ecrireBrouillon();
       S.inv.msg = [err.length ? 'warn' : 'ok', '📥 Fichier importé : ' + n + ' article(s) compté(s)' + (err.length ? '. Lignes ignorées : ' + err.map(esc).join(' · ') : '') + '. Vérifiez le récapitulatif ci-dessous puis validez l’inventaire.'];
       render(); window.scrollTo(0, 0);
     }).catch(function (e) { toast('Lecture du fichier impossible : ' + (e && e.message || e)); });
@@ -9475,8 +9599,15 @@
     if (d.ieq) { var ia = S.byId[+d.ieq]; if (ia) { S.inv.d[d.ieq] = String(theo(ia, S.inv.emp)).replace('.', ','); ecrireBrouillon(); render(); } return; }
     if (d.istep) { var is = d.istep.split('|'), iv = S.inv.d[is[0]], ic = iv == null || iv === '' ? null : nb(String(iv).replace(',', '.')) || 0; ic = ic == null ? (+is[1] > 0 ? 1 : 0) : Math.max(0, Math.round((ic + +is[1]) * 100) / 100); S.inv.d[is[0]] = String(ic).replace('.', ','); ecrireBrouillon(); render(); return; }
     if (d.act === 'itousb') { S.inv.tous = !S.inv.tous; render(); return; }
-    if (d.act === 'iterminer') { S.inv.recap = true; render(); window.scrollTo(0, 0); return; }
-    if (d.act === 'irevenir') { S.inv.recap = false; render(); return; }
+    if (d.act === 'isauver') return void sauverInv();
+    if (d.act === 'irepsrv') return reprendreInv('srv');
+    if (d.act === 'ireploc') return reprendreInv('loc');
+    if (d.act === 'irepzero') return void recommencerInv();
+    if (d.act === 'icochesm') { S.inv.coche = {}; sansMotif(ecartsInv()).forEach(function (e) { S.inv.coche[e.a.id] = true; }); render(); return; }
+    if (d.act === 'idecoche') { S.inv.coche = {}; S.inv.gm = ''; render(); return; }
+    if (d.act === 'igroupe') return appliquerGroupe();
+    if (d.act === 'iterminer') { S.inv.recap = true; S.inv.manque = false; ecrireSuivi(); render(); window.scrollTo(0, 0); return; }
+    if (d.act === 'irevenir') { S.inv.recap = false; ecrireSuivi(); render(); return; }
     if (d.act === 'ivalider') return validerInv();
     if (d.act === 'iplus') { S.inv.max = (S.inv.max || 80) + 100; render(); return; }
     if (d.act === 'j0ask') { S.inv.j0ask = true; render(); return; }
@@ -9834,7 +9965,12 @@
       if (t.dataset.afF) S.fiche.d[t.dataset.afF] = t.type === 'checkbox' ? t.checked : t.value; else S.fiche.foEdit[+t.dataset.foI][t.dataset.foK] = t.value; if (t.tagName === 'SELECT' || t.type === 'checkbox') render(); }
     else if (t.id === 'iemp') { if (t.value === '') { S.inv.emp = null; } else choisirEmp(+t.value); render(); }
     else if (t.id === 'itous') { S.inv.tous = t.checked; render(); }
-    else if (t.dataset && t.dataset.imotif) { S.inv.motifs[t.dataset.imotif] = t.value; }
+    else if (t.dataset && t.dataset.imotif) {
+      if (t.value) S.inv.motifs[t.dataset.imotif] = t.value; else delete S.inv.motifs[t.dataset.imotif];
+      ecrireBrouillon(); var ivl = t.closest('[data-ivl]'); if (ivl) { ivl.classList.toggle('iv-mo', !!t.value); if (t.value) ivl.classList.remove('manque'); } majActionsInv();
+    }
+    else if (t.dataset && t.dataset.icoche) { S.inv.coche = S.inv.coche || {}; S.inv.coche[t.dataset.icoche] = t.checked; majActionsInv(); }
+    else if (t.dataset && t.dataset.igm) { S.inv.gm = t.value; var bg0 = document.querySelector('[data-act="igroupe"]'); if (bg0) bg0.disabled = !t.value; }
     else if (t.id === 'htous') { S.histTous = t.checked; chargerHisto(); }
   });
   // Nouvelle version publiée ? On compare avec le fichier config.js du serveur, sans cache.
